@@ -143,7 +143,7 @@ export function AdminDashboard({
   const [isAdmin, setIsAdmin] = useState<boolean>(initialIsAdmin);
 
   // Login form state
-  const [email, setEmail] = useState("iba.rocknight2027@gmail.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -1012,6 +1012,7 @@ export function AdminDashboard({
                 id="admin-email"
                 type="email"
                 required
+                placeholder="Enter organizer email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="si-input"
