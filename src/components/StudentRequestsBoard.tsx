@@ -186,10 +186,10 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
   }
 
   return (
-    <div className="si-container max-w-4xl space-y-8 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container space-y-6 py-10 pb-16 sm:py-14 sm:pb-20">
       {/* Page Header */}
-      <header className="flex flex-col items-start justify-between gap-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-6 sm:flex-row sm:items-end sm:p-8">
-        <div className="space-y-3">
+      <header className="flex flex-col items-start justify-between gap-5 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5 sm:flex-row sm:items-end sm:p-7">
+        <div className="space-y-2.5">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Mic2 className="h-4 w-4" />
             <span>Music &middot; IBA Student Performers</span>
@@ -197,7 +197,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
           <h1 className="si-h1 text-white">
             Student stage <span className="si-key">requests</span>
           </h1>
-          <p className="si-lead max-w-[52ch] text-[#D9C08A]">
+          <p className="si-lead max-w-[56ch] text-[#D9C08A]">
             Name songs for people to sing live on stage and upvote the tracks
             you want performed.
           </p>
@@ -388,8 +388,8 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         </form>
       )}
 
-      {/* Student Stage Song Requests List */}
-      <div className="space-y-4">
+      {/* Student Stage Song Requests List — compact single-row layout */}
+      <div className="space-y-2.5">
         {requests.length === 0 ? (
           <div className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-10 text-center">
             <h2 className="si-h3 text-white">No requests yet</h2>
@@ -404,62 +404,72 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
             return (
               <article
                 key={req.id}
-                className="si-card si-card--interactive flex-row items-start justify-between gap-4 p-5 sm:items-center sm:p-6"
+                className="flex flex-col gap-3 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] px-4 py-3.5 transition-[border-color,box-shadow] duration-[240ms] [transition-timing-function:cubic-bezier(.2,.7,.2,1)] hover:border-[#FEB400] hover:[box-shadow:var(--si-glow)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5"
               >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <h3 className="break-words text-[1.25rem] font-semibold leading-snug text-white">
-                    {req.song_title}
-                  </h3>
-
-                  <p className="break-words text-[1rem] font-semibold text-[#FEB400]">
-                    {req.original_artist}
-                  </p>
-
-                  {req.vibe_note && (
-                    <p className="si-small max-w-[60ch] break-words text-white/85">
-                      &ldquo;{req.vibe_note}&rdquo;
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1 text-[0.875rem] text-[#D9C08A]">
-                    <span>
-                      Requested by{" "}
-                      <strong className="font-semibold text-white">
-                        {req.requested_by_name}
-                      </strong>{" "}
-                      ({req.requested_by_batch})
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <h3 className="break-words text-[1.0625rem] font-semibold leading-snug text-white">
+                      {req.song_title}
+                    </h3>
+                    <span className="text-[#D9C08A]" aria-hidden="true">
+                      &mdash;
                     </span>
-                    {req.performer_suggestion && (
-                      <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-2.5 py-0.5 text-[0.8125rem] font-semibold text-white">
-                        <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#FEB400]" />
-                        <span>{req.performer_suggestion}</span>
-                      </span>
-                    )}
+                    <span className="break-words text-[0.9375rem] font-semibold text-[#FEB400]">
+                      {req.original_artist}
+                    </span>
                   </div>
+
+                  <p className="break-words text-[0.875rem] leading-snug text-[#D9C08A]">
+                    Requested by{" "}
+                    <strong className="font-semibold text-white">
+                      {req.requested_by_name}
+                    </strong>{" "}
+                    ({req.requested_by_batch})
+                    {req.vibe_note && (
+                      <>
+                        {" "}
+                        &middot;{" "}
+                        <span className="italic text-white/85">
+                          &ldquo;{req.vibe_note}&rdquo;
+                        </span>
+                      </>
+                    )}
+                  </p>
                 </div>
 
-                {/* High-Contrast Upvote Button */}
-                <button
-                  type="button"
-                  onClick={() => handleUpvote(req.id)}
-                  disabled={voted}
-                  aria-pressed={voted}
-                  aria-label={
-                    voted
-                      ? `Upvoted ${req.song_title} (${req.upvotes} votes)`
-                      : `Upvote ${req.song_title} (${req.upvotes} votes)`
-                  }
-                  className={`flex min-h-[60px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-[4px] border-2 px-3 py-2 transition-colors duration-[140ms] ${
-                    voted
-                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
-                      : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
-                  }`}
-                >
-                  <ChevronUp className="h-5 w-5 stroke-[2.5]" />
-                  <span className="si-num text-xl leading-none">
-                    {req.upvotes}
-                  </span>
-                </button>
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 sm:flex-nowrap sm:justify-end sm:gap-3">
+                  {req.performer_suggestion && (
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-2.5 py-1 text-[0.8125rem] font-semibold text-white">
+                      <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#FEB400]" />
+                      <span className="truncate">
+                        {req.performer_suggestion}
+                      </span>
+                    </span>
+                  )}
+
+                  {/* Compact Single-Row High-Contrast Upvote Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleUpvote(req.id)}
+                    disabled={voted}
+                    aria-pressed={voted}
+                    aria-label={
+                      voted
+                        ? `Upvoted ${req.song_title} (${req.upvotes} votes)`
+                        : `Upvote ${req.song_title} (${req.upvotes} votes)`
+                    }
+                    className={`inline-flex min-h-[44px] min-w-[70px] shrink-0 items-center justify-center gap-1.5 rounded-[4px] border-2 px-3 transition-colors duration-[140ms] ${
+                      voted
+                        ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                        : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                    }`}
+                  >
+                    <ChevronUp className="h-4 w-4 stroke-[2.5]" />
+                    <span className="si-num text-base leading-none">
+                      {req.upvotes}
+                    </span>
+                  </button>
+                </div>
               </article>
             );
           })

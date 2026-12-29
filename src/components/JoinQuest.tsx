@@ -10,7 +10,6 @@ import {
   Check,
   CheckCircle2,
   ExternalLink,
-  Flame,
   MapPin,
   Mic2,
   Music,
@@ -74,8 +73,6 @@ export function JoinQuest({
   initialTotalGoing,
 }: Props) {
   const {
-    lightersUp,
-    toggleLightersUp,
     studentSession,
     loginWithContact,
     openLoginModal,
@@ -700,17 +697,6 @@ export function JoinQuest({
                 <span>Join Facebook Group</span>
                 <ExternalLink className="h-4 w-4" />
               </a>
-
-              {!lightersUp && (
-                <button
-                  type="button"
-                  onClick={toggleLightersUp}
-                  className="si-btn si-btn--line w-full sm:w-auto"
-                >
-                  <Flame className="h-4 w-4" />
-                  <span>Raise Lighters</span>
-                </button>
-              )}
             </div>
 
             {/* Next Portals */}

@@ -4,8 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Circle,
   Drum,
-  Flame,
-  Lightbulb,
   Play,
   Repeat,
   RotateCcw,
@@ -60,13 +58,9 @@ const DRUMS: { id: DrumStyle; label: string }[] = [
 
 export function InteractiveStageAmp() {
   const {
-    stageLightsOn,
-    lightersUp,
     loginModalOpen,
     isPlaying: siteMusicPlaying,
     togglePlay: toggleSiteMusic,
-    toggleStageLights,
-    toggleLightersUp,
   } = useStageExperience();
 
   // Amp Head State
@@ -686,75 +680,44 @@ export function InteractiveStageAmp() {
         </div>
 
         {/* Stage FX Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--si-line)] pt-6">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                pauseSiteMusicIfPlaying();
-                ampRig.playShred();
-                flashPad("Shred");
-              }}
-              className="si-btn"
-            >
-              <Zap className="h-4 w-4 fill-current" />
-              <span>Shred</span>
-            </button>
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--si-line)] pt-6">
+          <button
+            type="button"
+            onClick={() => {
+              pauseSiteMusicIfPlaying();
+              ampRig.playShred();
+              flashPad("Shred");
+            }}
+            className="si-btn"
+          >
+            <Zap className="h-4 w-4 fill-current" />
+            <span>Shred</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                pauseSiteMusicIfPlaying();
-                ampRig.playWhammyDive();
-                flashPad("Whammy Dive");
-              }}
-              className="si-btn si-btn--line"
-            >
-              <Waves className="h-4 w-4" />
-              <span>Whammy Dive</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              pauseSiteMusicIfPlaying();
+              ampRig.playWhammyDive();
+              flashPad("Whammy Dive");
+            }}
+            className="si-btn si-btn--line"
+          >
+            <Waves className="h-4 w-4" />
+            <span>Whammy Dive</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                ampRig.playCrowdCheer();
-                flashPad("Crowd Roar");
-              }}
-              className="si-btn si-btn--line"
-            >
-              <Volume2 className="h-4 w-4" />
-              <span>Crowd Roar</span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              aria-pressed={stageLightsOn}
-              onClick={toggleStageLights}
-              className={`si-label inline-flex min-h-[44px] items-center gap-2 rounded-[4px] border-2 px-4 transition-colors duration-[140ms] ${
-                stageLightsOn
-                  ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400]"
-                  : "border-[var(--si-line-strong)] bg-[#100D09] text-[#D9C08A] hover:border-[#FEB400] hover:text-white"
-              }`}
-            >
-              <Lightbulb className="h-4 w-4" />
-              <span>Lights {stageLightsOn ? "On" : "Off"}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={lightersUp}
-              onClick={toggleLightersUp}
-              className={`si-label inline-flex min-h-[44px] items-center gap-2 rounded-[4px] border-2 px-4 transition-colors duration-[140ms] ${
-                lightersUp
-                  ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400]"
-                  : "border-[var(--si-line-strong)] bg-[#100D09] text-[#D9C08A] hover:border-[#FEB400] hover:text-white"
-              }`}
-            >
-              <Flame className="h-4 w-4" />
-              <span>Lighters {lightersUp ? "On" : "Off"}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              ampRig.playCrowdCheer();
+              flashPad("Crowd Roar");
+            }}
+            className="si-btn si-btn--line"
+          >
+            <Volume2 className="h-4 w-4" />
+            <span>Crowd Roar</span>
+          </button>
         </div>
       </section>
     </div>

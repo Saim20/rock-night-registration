@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Flame,
-  Lightbulb,
   UserCheck,
   UserCircle2,
   X,
@@ -26,11 +24,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const {
-    stageLightsOn,
-    lightersUp,
     studentSession,
-    toggleStageLights,
-    toggleLightersUp,
     openLoginModal,
   } = useStageExperience();
 
@@ -111,7 +105,7 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Right Controls: Identity, Stage Lights, Lighters, and Mobile Menu */}
+          {/* Right Controls: Identity and Mobile Menu */}
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
@@ -141,36 +135,6 @@ export function Navbar() {
                   <span className="hidden sm:inline">Sign In</span>
                 </>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleStageLights}
-              title={stageLightsOn ? "Turn stage lights off" : "Turn stage lights on"}
-              aria-label="Toggle stage lights"
-              aria-pressed={stageLightsOn}
-              className={`hidden h-11 w-11 items-center justify-center rounded-[4px] border transition-colors duration-[140ms] sm:inline-flex ${
-                stageLightsOn
-                  ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400]"
-                  : "border-[var(--si-line-strong)] bg-[#1C160E] text-[#D9C08A] hover:border-[#D9C08A] hover:text-white"
-              }`}
-            >
-              <Lightbulb className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleLightersUp}
-              title={lightersUp ? "Lower lighters" : "Raise lighters"}
-              aria-label="Toggle lighters up"
-              aria-pressed={lightersUp}
-              className={`hidden h-11 w-11 items-center justify-center rounded-[4px] border transition-colors duration-[140ms] sm:inline-flex ${
-                lightersUp
-                  ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400]"
-                  : "border-[var(--si-line-strong)] bg-[#1C160E] text-[#D9C08A] hover:border-[#D9C08A] hover:text-white"
-              }`}
-            >
-              <Flame className="h-4 w-4" />
             </button>
 
             {/* Mobile Menu Button (right side, Camel label, min 44px) */}
@@ -235,62 +199,30 @@ export function Navbar() {
               })}
             </nav>
 
-            <div className="mt-8 space-y-4 border-t border-[var(--si-line)] pt-6">
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={toggleStageLights}
-                  aria-pressed={stageLightsOn}
-                  className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[4px] border px-3 text-sm font-semibold ${
-                    stageLightsOn
-                      ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400]"
-                      : "border-[var(--si-line-strong)] bg-[#1C160E] text-[#D9C08A]"
-                  }`}
-                >
-                  <Lightbulb className="h-4 w-4" />
-                  <span>Lights {stageLightsOn ? "On" : "Off"}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleLightersUp}
-                  aria-pressed={lightersUp}
-                  className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[4px] border px-3 text-sm font-semibold ${
-                    lightersUp
-                      ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400]"
-                      : "border-[var(--si-line-strong)] bg-[#1C160E] text-[#D9C08A]"
-                  }`}
-                >
-                  <Flame className="h-4 w-4" />
-                  <span>Lighters {lightersUp ? "On" : "Off"}</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    openLoginModal();
-                  }}
-                  className="si-link inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold"
-                >
-                  {studentSession ? (
-                    <>
-                      <UserCheck className="h-4 w-4" />
-                      <span>
-                        {studentSession.fullName.split(" ")[0]} (
-                        {studentSession.batchNumber})
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <UserCircle2 className="h-4 w-4" />
-                      <span>Student Sign In</span>
-                    </>
-                  )}
-                </button>
-              </div>
+            <div className="mt-8 border-t border-[var(--si-line)] pt-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  openLoginModal();
+                }}
+                className="si-link inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold"
+              >
+                {studentSession ? (
+                  <>
+                    <UserCheck className="h-4 w-4" />
+                    <span>
+                      {studentSession.fullName.split(" ")[0]} (
+                      {studentSession.batchNumber})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <UserCircle2 className="h-4 w-4" />
+                    <span>Student Sign In</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>

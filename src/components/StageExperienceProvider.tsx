@@ -35,8 +35,6 @@ type StageExperienceContextValue = {
   volume: number;
   audioMode: "file" | "synth";
   awaitingGesture: boolean;
-  stageLightsOn: boolean;
-  lightersUp: boolean;
   backdropImage: string;
   studentSession: StudentSession | null;
   loginModalOpen: boolean;
@@ -56,8 +54,6 @@ type StageExperienceContextValue = {
   playPrev: () => void;
   setVolume: (v: number) => void;
   toggleMute: () => void;
-  toggleStageLights: () => void;
-  toggleLightersUp: () => void;
   refreshDefaultFromDb: () => Promise<void>;
 };
 
@@ -67,17 +63,18 @@ const StageExperienceContext = createContext<StageExperienceContextValue | null>
 
 const DEFAULT_BACKDROP = "/images/hero-stage.jpg";
 
-// Deterministic scattered ember field — negative delays place particles mid-flight
-// across the viewport from the very first frame (never bunched in a bottom line).
+// Deterministic scattered ember field — negative animation delays place every ember
+// mid-flight across the viewport from frame 0, and pure CSS keyframes avoid WebKit var() bugs.
 const EMBER_PARTICLES = Array.from({ length: 24 }, (_, i) => {
-  const duration = Number((8 + ((i * 5) % 8) * 1.05).toFixed(2));
-  const phase = (i * 0.61803398875 + 0.13) % 1;
+  const duration = Number((8.5 + ((i * 5) % 8) * 1.1).toFixed(2));
+  const phase = (i * 0.61803398875 + 0.17) % 1;
   const delay = Number((-(phase * duration)).toFixed(2));
   const left = Number((3 + ((i * 29 + 11) % 94)).toFixed(1));
-  const size = i % 4 === 0 ? 7 : i % 3 === 0 ? 5 : 4;
-  const drift = ((i % 7) - 3) * 10;
+  const staticTop = Number((10 + phase * 76).toFixed(1));
+  const size = i % 4 === 0 ? 8 : i % 3 === 0 ? 6 : 5;
+  const animName = i % 2 === 0 ? "emberFloatA" : "emberFloatB";
   const bright = i % 2 === 0;
-  return { duration, delay, left, size, drift, bright };
+  return { duration, delay, left, staticTop, size, animName, bright };
 });
 
 function fadeAudioElement(
@@ -131,8 +128,6 @@ export function StageExperienceProvider({
         (initialDefaultSong ?? initialSongs[0])
     )
   );
-  const [stageLightsOn, setStageLightsOn] = useState(true);
-  const [lightersUp, setLightersUp] = useState(true);
   const [backdropImage, setBackdropImageState] = useState<string>(DEFAULT_BACKDROP);
   const [studentSession, setStudentSessionState] = useState<StudentSession | null>(
     null
@@ -490,14 +485,6 @@ export function StageExperienceProvider({
     setIsMuted((prev) => !prev);
   }, []);
 
-  const toggleStageLights = useCallback(() => {
-    setStageLightsOn((prev) => !prev);
-  }, []);
-
-  const toggleLightersUp = useCallback(() => {
-    setLightersUp((prev) => !prev);
-  }, []);
-
   const refreshDefaultFromDb = useCallback(async () => {
     const supabase = createClient();
     const [settingsRes, bandsRes, songsRes] = await Promise.all([
@@ -564,8 +551,6 @@ export function StageExperienceProvider({
       volume,
       audioMode,
       awaitingGesture,
-      stageLightsOn,
-      lightersUp,
       backdropImage,
       studentSession,
       loginModalOpen,
@@ -583,8 +568,6 @@ export function StageExperienceProvider({
       playPrev,
       setVolume,
       toggleMute,
-      toggleStageLights,
-      toggleLightersUp,
       refreshDefaultFromDb,
     }),
     [
@@ -597,8 +580,6 @@ export function StageExperienceProvider({
       volume,
       audioMode,
       awaitingGesture,
-      stageLightsOn,
-      lightersUp,
       backdropImage,
       studentSession,
       loginModalOpen,
@@ -616,8 +597,6 @@ export function StageExperienceProvider({
       playPrev,
       setVolume,
       toggleMute,
-      toggleStageLights,
-      toggleLightersUp,
       refreshDefaultFromDb,
     ]
   );
@@ -658,57 +637,57 @@ export function StageExperienceProvider({
         </div>
       </div>
 
-      {/* Warm Amber Stage Spotlights Layer */}
-      {stageLightsOn && (
+      {/* Warm Amber Stage Spotlights Layer (always on) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+      >
         <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
-        >
-          <div
-            className="beam-left absolute -top-24 left-[5%] h-[76vh] w-[36vw] origin-top rounded-full blur-3xl"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(254,180,0,0.11) 0%, rgba(254,180,0,0.02) 55%, transparent 100%)",
-            }}
-          />
-          <div
-            className="beam-right absolute -top-24 right-[5%] h-[76vh] w-[36vw] origin-top rounded-full blur-3xl"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(255,201,77,0.08) 0%, rgba(254,180,0,0.02) 55%, transparent 100%)",
-            }}
-          />
-        </div>
-      )}
+          className="beam-left absolute -top-24 left-[5%] h-[76vh] w-[36vw] origin-top rounded-full blur-3xl"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(254,180,0,0.11) 0%, rgba(254,180,0,0.02) 55%, transparent 100%)",
+          }}
+        />
+        <div
+          className="beam-right absolute -top-24 right-[5%] h-[76vh] w-[36vw] origin-top rounded-full blur-3xl"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(255,201,77,0.08) 0%, rgba(254,180,0,0.02) 55%, transparent 100%)",
+          }}
+        />
+      </div>
 
-      {/* Lighters Up Floating Warm Amber Embers (scattered mid-flight from frame 0) */}
-      {lightersUp && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
-        >
-          {EMBER_PARTICLES.map((ember, i) => (
-            <span
-              key={i}
-              className="ember-particle absolute -bottom-4 rounded-full"
-              style={
-                {
-                  left: `${ember.left}%`,
-                  width: `${ember.size}px`,
-                  height: `${ember.size}px`,
-                  background: ember.bright
-                    ? "radial-gradient(circle, #FFF0C8 0%, #FEB400 65%, transparent 100%)"
-                    : "radial-gradient(circle, #FFC94D 0%, #D99A00 65%, transparent 100%)",
-                  boxShadow: "0 0 14px 3px rgba(254, 180, 0, 0.7)",
-                  "--ember-duration": `${ember.duration}s`,
-                  "--ember-delay": `${ember.delay}s`,
-                  "--ember-drift": `${ember.drift}px`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </div>
-      )}
+      {/* Lighters Up Floating Warm Amber Embers (always on, scattered mid-flight from frame 0) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+      >
+        {EMBER_PARTICLES.map((ember, i) => (
+          <span
+            key={i}
+            className="ember-particle absolute -bottom-5 rounded-full"
+            style={
+              {
+                left: `${ember.left}%`,
+                width: `${ember.size}px`,
+                height: `${ember.size}px`,
+                background: ember.bright
+                  ? "radial-gradient(circle, #FFF0C8 0%, #FEB400 65%, transparent 100%)"
+                  : "radial-gradient(circle, #FFC94D 0%, #D99A00 65%, transparent 100%)",
+                boxShadow: "0 0 14px 3px rgba(254, 180, 0, 0.72)",
+                animationName: ember.animName,
+                animationDuration: `${ember.duration}s`,
+                animationDelay: `${ember.delay}s`,
+                animationTimingFunction: "linear",
+                animationIterationCount: "infinite",
+                animationFillMode: "both",
+                "--ember-static-top": `${ember.staticTop}%`,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </div>
 
       <div className="relative z-10 flex min-h-screen flex-col">
         {children}
