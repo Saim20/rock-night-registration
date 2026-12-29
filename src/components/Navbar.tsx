@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { useStageExperience } from "@/components/StageExperienceProvider";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Join" },
+  { href: "/", label: "Home" },
   { href: "/bands", label: "Bands" },
   { href: "/requests", label: "Live Requests" },
   { href: "/playlist", label: "Playlist" },
@@ -112,8 +112,8 @@ export function Navbar() {
               onClick={() => openLoginModal()}
               aria-label={
                 studentSession
-                  ? `Checked in as ${studentSession.fullName}, ${studentSession.batchNumber}`
-                  : "Sign in with registered phone or email"
+                  ? `Checked in as ${studentSession.fullName}, ${studentSession.batchNumber} Roll ${studentSession.rollNumber}`
+                  : "Sign in with registered roll number and phone or email"
               }
               className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[4px] border px-3 text-[0.875rem] font-semibold transition-colors duration-[140ms] ${
                 studentSession

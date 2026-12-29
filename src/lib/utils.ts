@@ -1,12 +1,36 @@
 export function normalizeBatchNumber(raw: string): string {
   const cleaned = raw.trim().replace(/\s+/g, " ");
   if (!cleaned) return "";
-  // If user typed just a number like "32" or "32nd", normalize to "BBA 32"
-  const numOnly = cleaned.match(/^(?:bba\s*[-#]?\s*)?(\d{1,2})(?:st|nd|rd|th)?$/i);
-  if (numOnly) {
-    return `BBA ${numOnly[1]}`;
+  // Batch numbers must be a single positive integer (BBA is the canonical prefix)
+  const match = cleaned.match(/^(?:bba\s*[-#]?\s*)?0*([1-9]\d{0,2})$/i);
+  if (!match) return "";
+  return `BBA ${Number(match[1])}`;
+}
+
+export function extractBatchDigits(raw: string): string {
+  const cleaned = raw.trim();
+  const match = cleaned.match(/^(?:bba\s*[-#]?\s*)?(\d{1,3})$/i);
+  if (match) return match[1].replace(/^0+(?=\d)/, "");
+  return cleaned.replace(/\D/g, "").slice(0, 3);
+}
+
+export function parseRollNumber(
+  raw: string | number | null | undefined
+): number | null {
+  if (typeof raw === "number") {
+    return Number.isInteger(raw) && raw >= 1 && raw <= 99999 ? raw : null;
   }
-  return cleaned.toUpperCase();
+  const cleaned = String(raw ?? "").trim();
+  const match = cleaned.match(/^0*([1-9]\d{0,4})$/);
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isInteger(num) && num >= 1 && num <= 99999 ? num : null;
+}
+
+export function isValidRollNumber(
+  raw: string | number | null | undefined
+): boolean {
+  return parseRollNumber(raw) !== null;
 }
 
 export function normalizeFacebookUrl(raw: string): string {
@@ -65,6 +89,13 @@ export async function sha256Hex(input: string): Promise<string> {
   return Array.from(new Uint8Array(hashBuffer))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+export async function buildIdentityHash(
+  rollNumber: number,
+  contact: string
+): Promise<string> {
+  return sha256Hex(`${rollNumber}:${normalizeContact(contact)}`);
 }
 
 export function getOrCreateVoterToken(): string {

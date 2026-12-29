@@ -491,6 +491,7 @@ export function AdminDashboard({
       "Name",
       "Email/Phone",
       "IBA Batch",
+      "Roll Number",
       "Facebook Profile",
       "Added to FB Group",
       "Registered At",
@@ -501,6 +502,7 @@ export function AdminDashboard({
         r.full_name,
         r.contact,
         r.batch_number,
+        r.roll_number !== null ? String(r.roll_number) : "",
         r.facebook_url,
         r.added_to_fb_group ? "Yes" : "No",
         new Date(r.created_at).toLocaleString(),
@@ -982,6 +984,7 @@ export function AdminDashboard({
         r.full_name.toLowerCase().includes(q) ||
         r.contact.toLowerCase().includes(q) ||
         r.batch_number.toLowerCase().includes(q) ||
+        (r.roll_number !== null && String(r.roll_number).includes(q)) ||
         r.facebook_url.toLowerCase().includes(q)
       );
     });
@@ -1051,8 +1054,8 @@ export function AdminDashboard({
 
           <div className="mt-6 border-t border-[var(--si-line)] pt-4 text-[0.875rem] text-[#D9C08A]">
             Students checking in for Rock Night do not need an account.{" "}
-            <Link href="/" className="si-link font-semibold">
-              Go back to Join
+            <Link href="/roll-call" className="si-link font-semibold">
+              Go to Roll Call
             </Link>
             .
           </div>
@@ -1519,7 +1522,7 @@ export function AdminDashboard({
               <input
                 id="att-search"
                 type="text"
-                placeholder="Search name, contact, batch, or Facebook URL..."
+                placeholder="Search name, roll, contact, batch, or Facebook URL..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="si-input !pl-10"
@@ -1563,6 +1566,7 @@ export function AdminDashboard({
                 <tr className="border-b border-[var(--si-line)] text-[#D9C08A]">
                   <th className="si-label py-3 pr-4 text-[12px]">Student</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Batch</th>
+                  <th className="si-label py-3 pr-4 text-[12px]">Roll</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Contact</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Facebook</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Group Status</th>
@@ -1573,7 +1577,7 @@ export function AdminDashboard({
                 {filteredRegistrations.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="py-10 text-center text-[#D9C08A]"
                     >
                       No registrations match this filter yet.
@@ -1596,6 +1600,11 @@ export function AdminDashboard({
                       <td className="whitespace-nowrap py-3.5 pr-4">
                         <span className="si-label rounded-[4px] bg-[#FEB400]/15 px-2 py-0.5 text-[12px] text-[#FEB400]">
                           {reg.batch_number}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap py-3.5 pr-4">
+                        <span className="si-num font-semibold text-white">
+                          {reg.roll_number ?? "—"}
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-3.5 pr-4 text-white/90">

@@ -13,13 +13,20 @@ import { usePathname } from "next/navigation";
 import type { SiteSettings, SongWithBand } from "@/lib/supabase/database.types";
 import { rockSynth } from "@/lib/audio/rockSynth";
 import { createClient } from "@/lib/supabase/client";
-import { isValidContact, normalizeContact, sha256Hex } from "@/lib/utils";
+import {
+  buildIdentityHash,
+  isValidContact,
+  isValidRollNumber,
+  normalizeContact,
+  parseRollNumber,
+} from "@/lib/utils";
 import { StudentLoginModal } from "@/components/StudentLoginModal";
 
 export type StudentSession = {
   registrationId: number | null;
   fullName: string;
   batchNumber: string;
+  rollNumber: number;
   contact: string;
 };
 
@@ -41,7 +48,8 @@ type StageExperienceContextValue = {
   loginModalReason: string | null;
   setBackdropImage: (imgUrl: string | null) => void;
   setStudentSession: (session: StudentSession | null) => void;
-  loginWithContact: (
+  loginWithCredentials: (
+    rawRoll: string | number,
     rawContact: string
   ) => Promise<{ ok: boolean; session?: StudentSession; error?: string }>;
   logoutStudent: () => void;
@@ -142,16 +150,35 @@ export function StageExperienceProvider({
       try {
         const raw = window.localStorage.getItem(STUDENT_SESSION_KEY);
         if (!raw) return;
-        const parsed = JSON.parse(raw) as StudentSession;
-        if (!parsed?.contact) return;
-        if (active) setStudentSessionState(parsed);
+        const parsed = JSON.parse(raw) as Partial<StudentSession>;
+        const parsedRoll = parseRollNumber(parsed?.rollNumber);
+        if (!parsed?.contact || !parsedRoll) {
+          // Clear legacy sessions that predate roll-number login verification
+          window.localStorage.removeItem(STUDENT_SESSION_KEY);
+          return;
+        }
+        const normalizedContact = normalizeContact(parsed.contact);
+        if (!isValidContact(normalizedContact)) {
+          window.localStorage.removeItem(STUDENT_SESSION_KEY);
+          return;
+        }
 
-        const hash = await sha256Hex(normalizeContact(parsed.contact));
+        if (active && parsed.fullName && parsed.batchNumber) {
+          setStudentSessionState({
+            registrationId: parsed.registrationId ?? null,
+            fullName: parsed.fullName,
+            batchNumber: parsed.batchNumber,
+            rollNumber: parsedRoll,
+            contact: normalizedContact,
+          });
+        }
+
+        const hash = await buildIdentityHash(parsedRoll, normalizedContact);
         const supabase = createClient();
         const { data } = await supabase
           .from("registration_identities")
           .select("registration_id, display_name, batch_number")
-          .eq("contact_hash", hash)
+          .eq("identity_hash", hash)
           .maybeSingle();
 
         if (!active) return;
@@ -160,12 +187,13 @@ export function StageExperienceProvider({
             registrationId: data.registration_id,
             fullName: data.display_name,
             batchNumber: data.batch_number,
-            contact: normalizeContact(parsed.contact),
+            rollNumber: parsedRoll,
+            contact: normalizedContact,
           };
           setStudentSessionState(fresh);
           window.localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(fresh));
         } else {
-          // Registration was removed by admin
+          // Registration was removed or credentials changed
           setStudentSessionState(null);
           window.localStorage.removeItem(STUDENT_SESSION_KEY);
         }
@@ -190,28 +218,40 @@ export function StageExperienceProvider({
     }
   }, []);
 
-  const loginWithContact = useCallback(
+  const loginWithCredentials = useCallback(
     async (
+      rawRoll: string | number,
       rawContact: string
     ): Promise<{ ok: boolean; session?: StudentSession; error?: string }> => {
-      const normalized = normalizeContact(rawContact);
-      if (!isValidContact(normalized)) {
-        return { ok: false, error: "Enter a valid registered phone number or email." };
+      const parsedRoll = parseRollNumber(rawRoll);
+      if (!parsedRoll || !isValidRollNumber(parsedRoll)) {
+        return {
+          ok: false,
+          error: "Enter your numeric roll number (e.g. 1, 15, 112).",
+        };
       }
 
-      const hash = await sha256Hex(normalized);
+      const normalized = normalizeContact(rawContact);
+      if (!isValidContact(normalized)) {
+        return {
+          ok: false,
+          error: "Enter a valid registered phone number or email.",
+        };
+      }
+
+      const hash = await buildIdentityHash(parsedRoll, normalized);
       const supabase = createClient();
       const { data, error } = await supabase
         .from("registration_identities")
         .select("registration_id, display_name, batch_number")
-        .eq("contact_hash", hash)
+        .eq("identity_hash", hash)
         .maybeSingle();
 
       if (error || !data) {
         return {
           ok: false,
           error:
-            "We don't see this phone or email on the guest list yet. Register on the Join page first!",
+            "We couldn't match this roll number with that phone or email. Check your entries or register on the Roll Call page first!",
         };
       }
 
@@ -219,6 +259,7 @@ export function StageExperienceProvider({
         registrationId: data.registration_id,
         fullName: data.display_name,
         batchNumber: data.batch_number,
+        rollNumber: parsedRoll,
         contact: normalized,
       };
       setStudentSession(session);
@@ -557,7 +598,7 @@ export function StageExperienceProvider({
       loginModalReason,
       setBackdropImage,
       setStudentSession,
-      loginWithContact,
+      loginWithCredentials,
       logoutStudent,
       openLoginModal,
       closeLoginModal,
@@ -586,7 +627,7 @@ export function StageExperienceProvider({
       loginModalReason,
       setBackdropImage,
       setStudentSession,
-      loginWithContact,
+      loginWithCredentials,
       logoutStudent,
       openLoginModal,
       closeLoginModal,

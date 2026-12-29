@@ -15,7 +15,11 @@ import {
 } from "lucide-react";
 import type { PlaylistSubmission } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/client";
-import { isValidContact, normalizeContact } from "@/lib/utils";
+import {
+  isValidContact,
+  normalizeContact,
+  parseRollNumber,
+} from "@/lib/utils";
 import { rockSynth } from "@/lib/audio/rockSynth";
 import { useStageExperience } from "@/components/StageExperienceProvider";
 
@@ -24,12 +28,13 @@ type Props = {
 };
 
 export function PlaylistWall({ initialItems }: Props) {
-  const { studentSession, loginWithContact, openLoginModal } =
+  const { studentSession, loginWithCredentials, openLoginModal } =
     useStageExperience();
   const [items, setItems] = useState<PlaylistSubmission[]>(initialItems);
   const [upvotedIds, setUpvotedIds] = useState<Set<number>>(new Set());
   const [showForm, setShowForm] = useState(false);
 
+  const [rollInput, setRollInput] = useState("");
   const [contactInput, setContactInput] = useState("");
   const [songTitle, setSongTitle] = useState("");
   const [artistName, setArtistName] = useState("");
@@ -59,13 +64,23 @@ export function PlaylistWall({ initialItems }: Props) {
     e.preventDefault();
     setFeedback(null);
 
+    const effectiveRoll =
+      studentSession?.rollNumber ?? parseRollNumber(rollInput);
     const rawContact = (studentSession?.contact || contactInput).trim();
     const effectiveContact = normalizeContact(rawContact);
 
+    if (!effectiveRoll) {
+      setFeedback({
+        type: "err",
+        text: "Enter the numeric roll number you used on the Roll Call page (e.g. 15 or 112).",
+        needsJoin: true,
+      });
+      return;
+    }
     if (!isValidContact(effectiveContact)) {
       setFeedback({
         type: "err",
-        text: "Enter the registered email or mobile number you used on the Join page.",
+        text: "Enter the registered email or mobile number you used on the Roll Call page.",
         needsJoin: true,
       });
       return;
@@ -90,8 +105,9 @@ export function PlaylistWall({ initialItems }: Props) {
       const supabase = createClient();
 
       // DB BEFORE INSERT trigger resolves registration_id, name, batch, and submitter_key
-      // from submitter_contact_lookup and wipes the lookup field before storage.
+      // from (submitter_roll_lookup, submitter_contact_lookup) and wipes both lookup fields.
       const { error } = await supabase.from("playlist_submissions").insert({
+        submitter_roll_lookup: effectiveRoll,
         submitter_contact_lookup: effectiveContact,
         song_title: songTitle.trim(),
         artist_name: artistName.trim(),
@@ -108,7 +124,7 @@ export function PlaylistWall({ initialItems }: Props) {
         } else if (error.message?.includes("NOT_REGISTERED")) {
           setFeedback({
             type: "err",
-            text: "We couldn't find this phone or email on the guest list yet. Check in on the Join page first.",
+            text: "We couldn't match this roll number with that phone or email on the guest list. Check in on the Roll Call page first.",
             needsJoin: true,
           });
         } else {
@@ -122,7 +138,7 @@ export function PlaylistWall({ initialItems }: Props) {
       }
 
       if (!studentSession) {
-        await loginWithContact(effectiveContact);
+        await loginWithCredentials(effectiveRoll, effectiveContact);
       }
 
       rockSynth.strumChord(57, 22);
@@ -134,6 +150,7 @@ export function PlaylistWall({ initialItems }: Props) {
       setArtistName("");
       setSongLink("");
       setShoutout("");
+      setRollInput("");
       setContactInput("");
       setShowForm(false);
       await refreshPlaylist();
@@ -147,7 +164,7 @@ export function PlaylistWall({ initialItems }: Props) {
 
     if (!studentSession) {
       openLoginModal(
-        "Sign in with your registered phone or email to upvote playlist tracks."
+        "Sign in with your registered roll number and phone or email to upvote playlist tracks."
       );
       return;
     }
@@ -163,6 +180,7 @@ export function PlaylistWall({ initialItems }: Props) {
     const supabase = createClient();
     const { error } = await supabase.from("playlist_upvotes").insert({
       submission_id: submissionId,
+      voter_roll_lookup: studentSession.rollNumber,
       voter_contact_lookup: studentSession.contact,
     });
 
@@ -186,7 +204,7 @@ export function PlaylistWall({ initialItems }: Props) {
       setFeedback({
         type: "err",
         text: error.message?.includes("NOT_REGISTERED")
-          ? "Please sign in with a registered phone or email to upvote."
+          ? "Please sign in with your registered roll number and phone or email to upvote."
           : "Could not save your upvote right now. Try again.",
         needsJoin: error.message?.includes("NOT_REGISTERED"),
       });
@@ -255,7 +273,7 @@ export function PlaylistWall({ initialItems }: Props) {
 
           {feedback.needsJoin && (
             <Link
-              href="/"
+              href="/roll-call"
               className="si-link inline-flex min-h-[44px] items-center font-semibold"
             >
               Count me in first
@@ -284,7 +302,8 @@ export function PlaylistWall({ initialItems }: Props) {
                     <strong className="font-semibold text-white">
                       {studentSession.fullName}
                     </strong>{" "}
-                    ({studentSession.batchNumber})
+                    ({studentSession.batchNumber}, Roll{" "}
+                    {studentSession.rollNumber})
                   </span>
                 </span>
                 <button
@@ -297,10 +316,10 @@ export function PlaylistWall({ initialItems }: Props) {
               </div>
             ) : (
               <p className="si-small">
-                Open to registered attendees. Enter the phone or email you used
-                on the{" "}
-                <Link href="/" className="si-link font-semibold">
-                  Join page
+                Open to registered attendees. Enter the roll number and phone or
+                email you used on the{" "}
+                <Link href="/roll-call" className="si-link font-semibold">
+                  Roll Call page
                 </Link>
                 , and we&apos;ll attach your name and batch automatically.
               </p>
@@ -309,24 +328,46 @@ export function PlaylistWall({ initialItems }: Props) {
 
           <div className="grid gap-5 sm:grid-cols-2">
             {!studentSession && (
-              <div className="si-field sm:col-span-2">
-                <label htmlFor="pl-contact">
-                  Registered mobile number or email
-                </label>
-                <input
-                  id="pl-contact"
-                  type="text"
-                  required
-                  placeholder="017XXXXXXXX or anika@mail.com"
-                  value={contactInput}
-                  onChange={(e) => setContactInput(e.target.value)}
-                  className="si-input"
-                />
-                <span className="si-help">
-                  Used privately to verify your registration and lock your
-                  1-song slot. Never shown publicly.
-                </span>
-              </div>
+              <>
+                <div className="si-field">
+                  <label htmlFor="pl-roll">Registered roll number</label>
+                  <input
+                    id="pl-roll"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={5}
+                    required
+                    placeholder="e.g. 15 or 112"
+                    value={rollInput}
+                    onChange={(e) =>
+                      setRollInput(e.target.value.replace(/\D/g, ""))
+                    }
+                    className="si-input"
+                  />
+                  <span className="si-help">
+                    Numeric roll number only. Never shown publicly.
+                  </span>
+                </div>
+
+                <div className="si-field">
+                  <label htmlFor="pl-contact">
+                    Registered mobile number or email
+                  </label>
+                  <input
+                    id="pl-contact"
+                    type="text"
+                    required
+                    placeholder="017XXXXXXXX or anika@mail.com"
+                    value={contactInput}
+                    onChange={(e) => setContactInput(e.target.value)}
+                    className="si-input"
+                  />
+                  <span className="si-help">
+                    Paired with your roll number to lock your 1-song slot.
+                  </span>
+                </div>
+              </>
             )}
 
             <div className="si-field">

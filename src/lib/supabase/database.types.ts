@@ -114,6 +114,7 @@ export type Database = {
           submitter_contact_lookup: string | null;
           submitter_key: string | null;
           submitter_name: string;
+          submitter_roll_lookup: number | null;
           upvotes: number;
         };
         Insert: {
@@ -129,6 +130,7 @@ export type Database = {
           submitter_contact_lookup?: string | null;
           submitter_key?: string | null;
           submitter_name?: string;
+          submitter_roll_lookup?: number | null;
           upvotes?: number;
         };
         Update: {
@@ -144,6 +146,7 @@ export type Database = {
           submitter_contact_lookup?: string | null;
           submitter_key?: string | null;
           submitter_name?: string;
+          submitter_roll_lookup?: number | null;
           upvotes?: number;
         };
         Relationships: [];
@@ -155,6 +158,7 @@ export type Database = {
           registration_id: number | null;
           submission_id: number;
           voter_contact_lookup: string | null;
+          voter_roll_lookup: number | null;
           voter_token: string;
         };
         Insert: {
@@ -163,6 +167,7 @@ export type Database = {
           registration_id?: number | null;
           submission_id: number;
           voter_contact_lookup?: string | null;
+          voter_roll_lookup?: number | null;
           voter_token?: string;
         };
         Update: {
@@ -171,6 +176,7 @@ export type Database = {
           registration_id?: number | null;
           submission_id?: number;
           voter_contact_lookup?: string | null;
+          voter_roll_lookup?: number | null;
           voter_token?: string;
         };
         Relationships: [
@@ -186,26 +192,34 @@ export type Database = {
       registration_identities: {
         Row: {
           batch_number: string;
-          contact_hash: string;
           display_name: string;
+          identity_hash: string;
           registration_id: number;
           updated_at: string;
         };
         Insert: {
           batch_number: string;
-          contact_hash: string;
           display_name: string;
+          identity_hash: string;
           registration_id: number;
           updated_at?: string;
         };
         Update: {
           batch_number?: string;
-          contact_hash?: string;
           display_name?: string;
+          identity_hash?: string;
           registration_id?: number;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "registration_identities_registration_id_fkey";
+            columns: ["registration_id"];
+            isOneToOne: true;
+            referencedRelation: "registrations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       recent_checkins: {
         Row: {
@@ -249,6 +263,7 @@ export type Database = {
           facebook_url: string;
           full_name: string;
           id: number;
+          roll_number: number | null;
         };
         Insert: {
           added_to_fb_group?: boolean;
@@ -259,6 +274,7 @@ export type Database = {
           facebook_url: string;
           full_name: string;
           id?: never;
+          roll_number?: number | null;
         };
         Update: {
           added_to_fb_group?: boolean;
@@ -269,6 +285,7 @@ export type Database = {
           facebook_url?: string;
           full_name?: string;
           id?: never;
+          roll_number?: number | null;
         };
         Relationships: [];
       };
@@ -400,6 +417,7 @@ export type Database = {
           song_title: string;
           status: string;
           submitter_contact_lookup: string | null;
+          submitter_roll_lookup: number | null;
           upvotes: number;
           vibe_note: string | null;
         };
@@ -415,6 +433,7 @@ export type Database = {
           song_title: string;
           status?: string;
           submitter_contact_lookup?: string | null;
+          submitter_roll_lookup?: number | null;
           upvotes?: number;
           vibe_note?: string | null;
         };
@@ -430,6 +449,7 @@ export type Database = {
           song_title?: string;
           status?: string;
           submitter_contact_lookup?: string | null;
+          submitter_roll_lookup?: number | null;
           upvotes?: number;
           vibe_note?: string | null;
         };
@@ -442,6 +462,7 @@ export type Database = {
           registration_id: number | null;
           request_id: number;
           voter_contact_lookup: string | null;
+          voter_roll_lookup: number | null;
           voter_token: string;
         };
         Insert: {
@@ -450,6 +471,7 @@ export type Database = {
           registration_id?: number | null;
           request_id: number;
           voter_contact_lookup?: string | null;
+          voter_roll_lookup?: number | null;
           voter_token?: string;
         };
         Update: {
@@ -458,6 +480,7 @@ export type Database = {
           registration_id?: number | null;
           request_id?: number;
           voter_contact_lookup?: string | null;
+          voter_roll_lookup?: number | null;
           voter_token?: string;
         };
         Relationships: [

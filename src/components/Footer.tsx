@@ -6,7 +6,7 @@ type Props = {
 };
 
 const FOOTER_LINKS = [
-  { href: "/", label: "Join" },
+  { href: "/", label: "Home" },
   { href: "/bands", label: "Bands" },
   { href: "/requests", label: "Live Requests" },
   { href: "/playlist", label: "Playlist" },

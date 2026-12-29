@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, LogOut, Phone, UserCheck, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Hash, LogOut, UserCheck, X } from "lucide-react";
 import { useStageExperience } from "@/components/StageExperienceProvider";
 
 export function StudentLoginModal() {
@@ -11,10 +11,11 @@ export function StudentLoginModal() {
     loginModalReason,
     studentSession,
     closeLoginModal,
-    loginWithContact,
+    loginWithCredentials,
     logoutStudent,
   } = useStageExperience();
 
+  const [rollInput, setRollInput] = useState("");
   const [contactInput, setContactInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -40,13 +41,15 @@ export function StudentLoginModal() {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const res = await loginWithContact(contactInput);
+      const res = await loginWithCredentials(rollInput, contactInput);
       if (!res.ok) {
         setErrorMsg(
-          res.error ?? "Phone or email not found. Register on the Join page first."
+          res.error ??
+            "Roll number and phone/email did not match. Register on the Roll Call page first."
         );
         return;
       }
+      setRollInput("");
       setContactInput("");
       closeLoginModal();
     } finally {
@@ -85,7 +88,8 @@ export function StudentLoginModal() {
                 {studentSession.fullName}
               </h2>
               <p className="si-meta break-all">
-                {studentSession.batchNumber} &middot; {studentSession.contact}
+                {studentSession.batchNumber} &middot; Roll{" "}
+                {studentSession.rollNumber} &middot; {studentSession.contact}
               </p>
               <p className="si-small pt-1 text-white/90">
                 Your requests and upvotes stay linked to your registration.
@@ -105,7 +109,7 @@ export function StudentLoginModal() {
                 className="si-btn si-btn--line w-full"
               >
                 <LogOut className="h-4 w-4" />
-                <span>Switch Contact</span>
+                <span>Switch Account</span>
               </button>
             </div>
           </div>
@@ -113,25 +117,44 @@ export function StudentLoginModal() {
           <div className="space-y-5">
             <div className="space-y-2 pr-12">
               <span className="si-label inline-flex items-center gap-1.5 text-[#FEB400]">
-                <Phone className="h-3.5 w-3.5" />
+                <Hash className="h-3.5 w-3.5" />
                 <span>IBA Check-In</span>
               </span>
               <h2 id="student-modal-heading" className="si-h2 text-white">
-                Enter your <span className="si-key">phone or email</span>
+                Enter your <span className="si-key">roll &amp; contact</span>
               </h2>
               <p className="si-small">
                 {loginModalReason ||
-                  "Use the same phone or email you registered with so your song requests and upvotes stay linked to you."}
+                  "Use the same roll number and phone or email you registered with so your song requests and upvotes stay linked to you."}
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="si-field">
+                <label htmlFor="student-roll-input">Roll number</label>
+                <input
+                  id="student-roll-input"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={5}
+                  autoFocus
+                  required
+                  aria-invalid={Boolean(errorMsg)}
+                  placeholder="e.g. 15 or 112"
+                  value={rollInput}
+                  onChange={(e) =>
+                    setRollInput(e.target.value.replace(/\D/g, ""))
+                  }
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field">
                 <label htmlFor="student-contact-input">Phone or email</label>
                 <input
                   id="student-contact-input"
                   type="text"
-                  autoFocus
                   required
                   aria-invalid={Boolean(errorMsg)}
                   placeholder="017XXXXXXXX or you@gmail.com"
@@ -140,7 +163,7 @@ export function StudentLoginModal() {
                   className="si-input"
                 />
                 <span className="si-help">
-                  Must match the contact you used on the Join page.
+                  Both must match what you entered on the Roll Call page.
                 </span>
               </div>
 
@@ -165,7 +188,7 @@ export function StudentLoginModal() {
             <div className="border-t border-[var(--si-line)] pt-4 text-[0.9375rem] text-[#D9C08A]">
               Not on the guest list yet?{" "}
               <Link
-                href="/"
+                href="/roll-call"
                 onClick={closeLoginModal}
                 className="si-link inline-flex min-h-[44px] items-center font-semibold"
               >

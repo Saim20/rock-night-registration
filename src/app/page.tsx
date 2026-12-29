@@ -16,10 +16,6 @@ export default async function HomePage() {
       }
       eventDate={settings?.event_date ?? "2027-02-19T18:30:00+06:00"}
       venue={settings?.venue ?? "IBA Courtyard & Auditorium, University of Dhaka"}
-      facebookGroupName={
-        settings?.facebook_group_name ??
-        "IBA DU Rock Night 2027 — Official Private Group"
-      }
       facebookGroupUrl={
         settings?.facebook_group_url ??
         "https://www.facebook.com/groups/iba-du-rock-night-2027"

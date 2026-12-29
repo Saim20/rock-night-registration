@@ -114,7 +114,7 @@ export function BandCarousel({ bands }: Props) {
               Bands are being confirmed backstage. Check in now so you hear
               first when the bill goes live.
             </p>
-            <Link href="/" className="si-btn mt-2 w-full sm:w-auto">
+            <Link href="/roll-call" className="si-btn mt-2 w-full sm:w-auto">
               <span>Count Me In</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
