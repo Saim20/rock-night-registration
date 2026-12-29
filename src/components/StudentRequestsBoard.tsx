@@ -1,0 +1,470 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronUp,
+  Mic2,
+  Plus,
+  Send,
+  UserCheck,
+  X,
+} from "lucide-react";
+import type { StudentSongRequest } from "@/lib/supabase/database.types";
+import { createClient } from "@/lib/supabase/client";
+import { isValidContact, normalizeContact } from "@/lib/utils";
+import { rockSynth } from "@/lib/audio/rockSynth";
+import { useStageExperience } from "@/components/StageExperienceProvider";
+
+type Props = {
+  initialRequests: StudentSongRequest[];
+};
+
+export function StudentRequestsBoard({ initialRequests }: Props) {
+  const { studentSession, loginWithContact, openLoginModal } =
+    useStageExperience();
+  const [requests, setRequests] =
+    useState<StudentSongRequest[]>(initialRequests);
+  const [upvotedIds, setUpvotedIds] = useState<Set<number>>(new Set());
+  const [showForm, setShowForm] = useState(false);
+
+  const [contactInput, setContactInput] = useState("");
+  const [songTitle, setSongTitle] = useState("");
+  const [originalArtist, setOriginalArtist] = useState("");
+  const [performerSuggestion, setPerformerSuggestion] = useState("");
+  const [vibeNote, setVibeNote] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+    needsJoin?: boolean;
+  } | null>(null);
+
+  async function refreshRequests() {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from("student_song_requests")
+      .select("*")
+      .eq("is_approved", true)
+      .order("upvotes", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(60);
+    if (data) setRequests(data);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+
+    const rawContact = (studentSession?.contact || contactInput).trim();
+    const effectiveContact = normalizeContact(rawContact);
+
+    if (!isValidContact(effectiveContact)) {
+      setFeedback({
+        type: "err",
+        text: "Enter the registered phone number or email you used on the Join page.",
+        needsJoin: true,
+      });
+      return;
+    }
+    if (!songTitle.trim() || !originalArtist.trim()) {
+      setFeedback({
+        type: "err",
+        text: "Enter both the song title and the original band or artist.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const supabase = createClient();
+
+      // DB BEFORE INSERT trigger resolves registration_id, requested_by_name, and requested_by_batch
+      // from submitter_contact_lookup and clears the transient lookup column.
+      const { error } = await supabase.from("student_song_requests").insert({
+        submitter_contact_lookup: effectiveContact,
+        song_title: songTitle.trim(),
+        original_artist: originalArtist.trim(),
+        performer_suggestion: performerSuggestion.trim() || null,
+        vibe_note: vibeNote.trim() || null,
+      });
+
+      if (error) {
+        if (error.message?.includes("NOT_REGISTERED")) {
+          setFeedback({
+            type: "err",
+            text: "We couldn't find this phone or email on the guest list yet. Check in on the Join page first.",
+            needsJoin: true,
+          });
+        } else {
+          setFeedback({
+            type: "err",
+            text: "Could not submit right now. Check your entries and try again.",
+          });
+        }
+        setSubmitting(false);
+        return;
+      }
+
+      if (!studentSession) {
+        await loginWithContact(effectiveContact);
+      }
+
+      rockSynth.strumChord(55, 22);
+      setFeedback({
+        type: "ok",
+        text: `Requested "${songTitle.trim()}" for the IBA Student Stage.`,
+      });
+      setSongTitle("");
+      setOriginalArtist("");
+      setPerformerSuggestion("");
+      setVibeNote("");
+      setContactInput("");
+      setShowForm(false);
+      await refreshRequests();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleUpvote(requestId: number) {
+    if (upvotedIds.has(requestId)) return;
+
+    if (!studentSession) {
+      openLoginModal(
+        "Sign in with your registered phone or email to upvote student stage requests."
+      );
+      return;
+    }
+
+    setFeedback(null);
+    setUpvotedIds((prev) => new Set(prev).add(requestId));
+    setRequests((prev) =>
+      [...prev]
+        .map((r) =>
+          r.id === requestId ? { ...r, upvotes: r.upvotes + 1 } : r
+        )
+        .sort((a, b) => b.upvotes - a.upvotes)
+    );
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("student_song_request_upvotes")
+      .insert({
+        request_id: requestId,
+        voter_contact_lookup: studentSession.contact,
+      });
+
+    if (error) {
+      if (error.code === "23505") {
+        // Already upvoted previously — revert optimistic +1 while keeping voted state
+        await refreshRequests();
+        setFeedback({
+          type: "ok",
+          text: "You already upvoted this request.",
+        });
+        return;
+      }
+
+      setUpvotedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(requestId);
+        return next;
+      });
+      await refreshRequests();
+      setFeedback({
+        type: "err",
+        text: error.message?.includes("NOT_REGISTERED")
+          ? "Please sign in with a registered phone or email to upvote."
+          : "Could not save your upvote right now. Try again.",
+        needsJoin: error.message?.includes("NOT_REGISTERED"),
+      });
+    }
+  }
+
+  return (
+    <div className="si-container max-w-4xl space-y-8 py-10 pb-16 sm:py-14 sm:pb-20">
+      {/* Page Header */}
+      <header className="flex flex-col items-start justify-between gap-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-6 sm:flex-row sm:items-end sm:p-8">
+        <div className="space-y-3">
+          <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
+            <Mic2 className="h-4 w-4" />
+            <span>Music &middot; IBA Student Performers</span>
+          </span>
+          <h1 className="si-h1 text-white">
+            Student stage <span className="si-key">requests</span>
+          </h1>
+          <p className="si-lead max-w-[52ch] text-[#D9C08A]">
+            Name songs for people to sing live on stage and upvote the tracks
+            you want performed.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setFeedback(null);
+            setShowForm((s) => !s);
+          }}
+          className={`w-full shrink-0 sm:w-auto ${
+            showForm ? "si-btn si-btn--line" : "si-btn"
+          }`}
+        >
+          {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          <span>{showForm ? "Close Form" : "Request a Song"}</span>
+        </button>
+      </header>
+
+      {feedback && (
+        <div
+          role="alert"
+          className={
+            feedback.type === "ok"
+              ? "si-success-box flex flex-wrap items-center justify-between gap-3"
+              : "si-error-box flex flex-wrap items-center justify-between gap-3"
+          }
+        >
+          <div className="flex items-start gap-2.5">
+            {feedback.type === "ok" ? (
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#7ED99A]" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            )}
+            <span>
+              {feedback.type === "ok" ? (
+                <>
+                  <strong className="font-bold text-[#7ED99A]">Done.</strong>{" "}
+                  {feedback.text}
+                </>
+              ) : (
+                <>Error: {feedback.text}</>
+              )}
+            </span>
+          </div>
+
+          {feedback.needsJoin && (
+            <Link
+              href="/"
+              className="si-link inline-flex min-h-[44px] items-center font-semibold"
+            >
+              Count me in first
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* Request Form — visible labels always above inputs, linked to registration */}
+      {showForm && (
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-6 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-6 [box-shadow:var(--si-glow)] sm:p-8"
+        >
+          <div className="space-y-2">
+            <h2 className="si-h2 text-white">
+              What should <span className="si-key">IBA perform?</span>
+            </h2>
+            {studentSession ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-4 py-3 text-[0.9375rem]">
+                <span className="inline-flex items-center gap-2 text-[#D9C08A]">
+                  <UserCheck className="h-4 w-4 shrink-0 text-[#7ED99A]" />
+                  <span>
+                    Requesting as{" "}
+                    <strong className="font-semibold text-white">
+                      {studentSession.fullName}
+                    </strong>{" "}
+                    ({studentSession.batchNumber})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openLoginModal()}
+                  className="si-link inline-flex min-h-[44px] items-center text-[0.875rem] font-semibold"
+                >
+                  Switch account
+                </button>
+              </div>
+            ) : (
+              <p className="si-small">
+                Open to registered attendees. Enter the phone or email you used
+                on the{" "}
+                <Link href="/" className="si-link font-semibold">
+                  Join page
+                </Link>
+                , and we&apos;ll attach your name and batch automatically.
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            {!studentSession && (
+              <div className="si-field sm:col-span-2">
+                <label htmlFor="req-contact">
+                  Registered mobile number or email
+                </label>
+                <input
+                  id="req-contact"
+                  type="text"
+                  required
+                  placeholder="017XXXXXXXX or anika@mail.com"
+                  value={contactInput}
+                  onChange={(e) => setContactInput(e.target.value)}
+                  className="si-input"
+                />
+                <span className="si-help">
+                  Used privately to verify your check-in. Never shown publicly.
+                </span>
+              </div>
+            )}
+
+            <div className="si-field">
+              <label htmlFor="req-song-title">Song title</label>
+              <input
+                id="req-song-title"
+                type="text"
+                required
+                placeholder="Dhushor Shomoy"
+                value={songTitle}
+                onChange={(e) => setSongTitle(e.target.value)}
+                className="si-input"
+              />
+            </div>
+
+            <div className="si-field">
+              <label htmlFor="req-artist">Original band or artist</label>
+              <input
+                id="req-artist"
+                type="text"
+                required
+                placeholder="Artcell"
+                value={originalArtist}
+                onChange={(e) => setOriginalArtist(e.target.value)}
+                className="si-input"
+              />
+            </div>
+
+            <div className="si-field">
+              <label htmlFor="req-performer">
+                Nominate an IBA singer or batch (optional)
+              </label>
+              <input
+                id="req-performer"
+                type="text"
+                placeholder="e.g. BBA 32 acoustic crew"
+                value={performerSuggestion}
+                onChange={(e) => setPerformerSuggestion(e.target.value)}
+                className="si-input"
+              />
+            </div>
+
+            <div className="si-field">
+              <label htmlFor="req-note">Short note (optional)</label>
+              <input
+                id="req-note"
+                type="text"
+                maxLength={160}
+                placeholder="Why the courtyard needs this song"
+                value={vibeNote}
+                onChange={(e) => setVibeNote(e.target.value)}
+                className="si-input"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              aria-busy={submitting}
+              className="si-btn w-full sm:w-auto sm:min-w-[180px]"
+            >
+              <Send className="h-4 w-4" />
+              <span>{submitting ? "Posting" : "Post Request"}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Student Stage Song Requests List */}
+      <div className="space-y-4">
+        {requests.length === 0 ? (
+          <div className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-10 text-center">
+            <h2 className="si-h3 text-white">No requests yet</h2>
+            <p className="si-body mt-2 text-[#D9C08A]">
+              Be the first to put a track on the IBA student stage shortlist.
+            </p>
+          </div>
+        ) : (
+          requests.map((req) => {
+            const voted = upvotedIds.has(req.id);
+
+            return (
+              <article
+                key={req.id}
+                className="si-card si-card--interactive flex-row items-start justify-between gap-4 p-5 sm:items-center sm:p-6"
+              >
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <h3 className="break-words text-[1.25rem] font-semibold leading-snug text-white">
+                    {req.song_title}
+                  </h3>
+
+                  <p className="break-words text-[1rem] font-semibold text-[#FEB400]">
+                    {req.original_artist}
+                  </p>
+
+                  {req.vibe_note && (
+                    <p className="si-small max-w-[60ch] break-words text-white/85">
+                      &ldquo;{req.vibe_note}&rdquo;
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1 text-[0.875rem] text-[#D9C08A]">
+                    <span>
+                      Requested by{" "}
+                      <strong className="font-semibold text-white">
+                        {req.requested_by_name}
+                      </strong>{" "}
+                      ({req.requested_by_batch})
+                    </span>
+                    {req.performer_suggestion && (
+                      <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-2.5 py-0.5 text-[0.8125rem] font-semibold text-white">
+                        <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#FEB400]" />
+                        <span>{req.performer_suggestion}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* High-Contrast Upvote Button */}
+                <button
+                  type="button"
+                  onClick={() => handleUpvote(req.id)}
+                  disabled={voted}
+                  aria-pressed={voted}
+                  aria-label={
+                    voted
+                      ? `Upvoted ${req.song_title} (${req.upvotes} votes)`
+                      : `Upvote ${req.song_title} (${req.upvotes} votes)`
+                  }
+                  className={`flex min-h-[60px] min-w-[72px] shrink-0 flex-col items-center justify-center rounded-[4px] border-2 px-3 py-2 transition-colors duration-[140ms] ${
+                    voted
+                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                      : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                  }`}
+                >
+                  <ChevronUp className="h-5 w-5 stroke-[2.5]" />
+                  <span className="si-num text-xl leading-none">
+                    {req.upvotes}
+                  </span>
+                </button>
+              </article>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <defs>
+    <radialGradient id="crimsonGlow" cx="50%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#e11d48" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#881337" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#09070d" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="beam1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#e11d48" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beam2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#881337" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff1f2"/>
+      <stop offset="50%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="#09070d"/>
+  <rect width="800" height="600" fill="url(#crimsonGlow)"/>
+  <!-- Stage spotlight beams -->
+  <polygon points="80,0 320,0 590,600 220,600" fill="url(#beam1)"/>
+  <polygon points="720,0 480,0 210,600 580,600" fill="url(#beam2)"/>
+  <!-- Subtle circuit grid -->
+  <g stroke="#fb7185" stroke-opacity="0.14" stroke-width="1.2">
+    <path d="M0 120 H800 M0 240 H800 M0 360 H800 M0 480 H800"/>
+    <path d="M160 0 V600 M320 0 V600 M480 0 V600 M640 0 V600"/>
+  </g>
+  <!-- Concentric speaker / vinyl rings -->
+  <circle cx="400" cy="285" r="195" stroke="#fb7185" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="400" cy="285" r="150" stroke="#e11d48" stroke-opacity="0.38" stroke-width="2" stroke-dasharray="10 8"/>
+  <circle cx="400" cy="285" r="102" fill="#160912" stroke="#fda4af" stroke-opacity="0.5" stroke-width="2"/>
+  <!-- Twin electric guitar necks silhouette -->
+  <g stroke="#fda4af" stroke-opacity="0.72" stroke-width="4" stroke-linecap="round">
+    <line x1="255" y1="450" x2="515" y2="130"/>
+    <line x1="545" y1="450" x2="285" y2="130"/>
+  </g>
+  <!-- Center high-voltage lightning crest -->
+  <path d="M418 165 L350 296 H402 L378 412 L462 268 H408 Z" fill="url(#bolt)"/>
+  <!-- Soundwave floor bars -->
+  <g fill="#fb7185" fill-opacity="0.45">
+    <rect x="130" y="505" width="14" height="55" rx="4"/>
+    <rect x="156" y="480" width="14" height="80" rx="4"/>
+    <rect x="182" y="518" width="14" height="42" rx="4"/>
+    <rect x="208" y="492" width="14" height="68" rx="4"/>
+    <rect x="578" y="492" width="14" height="68" rx="4"/>
+    <rect x="604" y="518" width="14" height="42" rx="4"/>
+    <rect x="630" y="480" width="14" height="80" rx="4"/>
+    <rect x="656" y="505" width="14" height="55" rx="4"/>
+  </g>
+</svg>

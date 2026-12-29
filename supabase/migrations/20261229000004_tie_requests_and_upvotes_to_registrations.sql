@@ -1,0 +1,4 @@
+-- Tie student song requests, playlist submissions, and all upvotes directly to public.registrations
+-- Adds public.registration_identities (SHA-256 contact_hash lookup, zero PII exposed) and BEFORE INSERT triggers
+-- in private schema that resolve registration_id + name + batch and wipe transient contact lookup inputs.
+-- (Mirrors applied Supabase migration: tie_requests_playlist_and_upvotes_to_registrations)

@@ -1,26 +1,576 @@
 @import "tailwindcss";
 
+/* Sense it design tokens v2
+   [C] confirmed in a brand file  [U] in use, measured from finished designs  [P] proposed for web */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* colour: brand */
+  --si-amber: #FEB400;          /* [U] primary: headlines, buttons, active */
+  --si-logo-yellow: #FFC51A;    /* [C] the logo file only */
+  --si-black: #100D09;          /* [U] page background */
+  --si-white: #FFFFFF;          /* [U] support lines, body text */
+  --si-bronze: #483701;         /* [U] large headline on gold */
+
+  /* colour: interface */
+  --si-surface: #1C160E;        /* [P] cards, inputs, menus */
+  --si-sand: #D9C08A;           /* [P] captions, helper text */
+  --si-line: rgb(254 180 0 / .28); /* [P] dividers, card borders */
+  --si-line-strong: #8F7B52;    /* [P] input borders */
+  --si-amber-hover: #FFC94D;    /* [P] */
+  --si-amber-press: #D99A00;    /* [P] */
+  --si-error: #FF8A70;          /* [P] */
+  --si-success: #7ED99A;        /* [P] */
+  --si-disabled-bg: #2B2316;
+  --si-disabled-fg: #A89878;
+
+  /* type */
+  --si-font-display: var(--font-camel), "Camel", "Arial Black", sans-serif; /* [C] */
+  --si-font-body: var(--font-anek-bangla), "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif; /* [P] */
+  --si-font-bangla: "Li Abu J M Akkas Unicode", var(--font-anek-bangla), "Anek Bangla", sans-serif; /* [C] */
+  --si-display: clamp(2.25rem, 1.4rem + 3.4vw, 4.5rem);   /* 36 to 72 — bold hero scale */
+  --si-h1: clamp(1.875rem, 1.35rem + 2vw, 3.25rem);       /* 30 to 52 */
+  --si-h2: clamp(1.5rem, 1.2rem + 1.2vw, 2.35rem);        /* 24 to 38 */
+  --si-h3: clamp(1.1875rem, 1.08rem + .4vw, 1.45rem);     /* 19 to 23 */
+  --si-lead: clamp(1.0625rem, 1rem + .25vw, 1.25rem);     /* 17 to 20 */
+  --si-body: 1.0625rem;         /* 17 */
+  --si-small: .9375rem;         /* 15 */
+  --si-label: .875rem;          /* 14, Camel */
+
+  /* space, 4px base */
+  --si-1: .25rem;  --si-2: .5rem;   --si-3: .75rem;  --si-4: 1rem;
+  --si-5: 1.5rem;  --si-6: 2rem;    --si-7: 3rem;    --si-8: 4rem;
+  --si-9: 6rem;    --si-10: 8rem;
+  --si-gutter: clamp(1.25rem, 5vw, 5rem);
+  --si-max: 1280px;
+
+  /* shape, light, motion */
+  --si-radius: 4px;
+  --si-glow: 0 0 48px rgb(254 180 0 / .35);
+  --si-fast: 140ms;
+  --si-base: 240ms;
+  --si-slow: 600ms;
+  --si-ease: cubic-bezier(.2, .7, .2, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--si-black);
+  --color-foreground: var(--si-white);
+  --color-si-amber: var(--si-amber);
+  --color-si-black: var(--si-black);
+  --color-si-surface: var(--si-surface);
+  --color-si-sand: var(--si-sand);
+  --color-si-bronze: var(--si-bronze);
+  --color-si-line-strong: var(--si-line-strong);
+  --color-si-error: var(--si-error);
+  --color-si-success: var(--si-success);
+  --font-display: var(--font-camel), "Camel", "Arial Black", sans-serif;
+  --font-sans: var(--font-anek-bangla), "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+    background-color: var(--si-black);
+  }
+
+  body {
+    background-color: var(--si-black);
+    color: var(--si-white);
+    font-family: var(--si-font-body);
+    font-size: var(--si-body);
+    line-height: 1.6;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* WCAG 2.2 AA: 3px white focus ring with 3px gap on every control */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--si-white);
+    outline-offset: 3px;
+  }
+
+  /* High-contrast black focus ring on full amber sections (white on amber is 1.8:1) */
+  .si-on-amber :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--si-black);
+    outline-offset: 3px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+/* Skip link: first in tab order */
+.si-skip-link {
+  position: fixed;
+  top: -100px;
+  left: var(--si-4);
+  z-index: 100;
+  padding: var(--si-3) var(--si-5);
+  border-radius: var(--si-radius);
+  background: var(--si-amber);
+  color: var(--si-black);
+  font: 700 1rem/1 var(--si-font-display);
+  text-transform: uppercase;
+  font-variant-ligatures: none;
+  text-decoration: none;
+}
+
+.si-skip-link:focus {
+  top: var(--si-4);
+  outline: 3px solid var(--si-white);
+  outline-offset: 3px;
+}
+
+/* Layout container (1280px max, responsive gutter) */
+.si-container {
+  width: 100%;
+  max-width: var(--si-max);
+  margin-inline: auto;
+  padding-inline: var(--si-gutter);
+}
+
+/* Typography — Camel Bold display & Anek Bangla reading */
+.si-display,
+.si-h1,
+.si-h2,
+.si-h3 {
+  font-family: var(--si-font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.si-display { font-size: var(--si-display); }
+.si-h1 { font-size: var(--si-h1); }
+.si-h2 { font-size: var(--si-h2); letter-spacing: -0.035em; line-height: 1; }
+.si-h3 { font-size: var(--si-h3); letter-spacing: -0.02em; line-height: 1.1; }
+.si-key { color: var(--si-amber); }
+
+.si-label {
+  font-family: var(--si-font-display);
+  font-weight: 700;
+  font-size: var(--si-label);
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  font-variant-ligatures: none;
+}
+
+.si-lead {
+  font-family: var(--si-font-body);
+  font-size: var(--si-lead);
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+.si-body {
+  font-family: var(--si-font-body);
+  font-size: var(--si-body);
+  line-height: 1.6;
+  font-weight: 400;
+}
+
+.si-small,
+.si-meta {
+  font-family: var(--si-font-body);
+  font-size: var(--si-small);
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--si-sand);
+}
+
+.si-num {
+  font-family: var(--si-font-display);
+  font-weight: 700;
+  font-variant-ligatures: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bangla headline switching (lang="bn") */
+:lang(bn).si-display,
+:lang(bn).si-h1,
+:lang(bn).si-h2,
+:lang(bn).si-h3 {
+  font-family: var(--si-font-bangla);
+  font-weight: 800;
+  font-synthesis: none;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+/* Buttons & Links */
+.si-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--si-2);
+  min-height: 48px;
+  min-width: 44px;
+  padding: 0 var(--si-5);
+  border: 2px solid var(--si-amber);
+  border-radius: var(--si-radius);
+  background: var(--si-amber);
+  color: var(--si-black);
+  font-family: var(--si-font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  font-variant-ligatures: none;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--si-fast) var(--si-ease),
+    border-color var(--si-fast) var(--si-ease),
+    color var(--si-fast) var(--si-ease);
+}
+
+.si-btn:hover,
+.si-btn.is-hover {
+  background: var(--si-amber-hover);
+  border-color: var(--si-amber-hover);
+}
+
+.si-btn:active,
+.si-btn.is-press {
+  background: var(--si-amber-press);
+  border-color: var(--si-amber-press);
+}
+
+.si-btn--line {
+  background: transparent;
+  color: var(--si-amber);
+  border-color: var(--si-amber);
+}
+
+.si-btn--line:hover,
+.si-btn--line.is-hover {
+  background: rgb(254 180 0 / .14);
+  border-color: var(--si-amber);
+}
+
+.si-btn--line:active,
+.si-btn--line.is-press {
+  background: rgb(254 180 0 / .24);
+  border-color: var(--si-amber);
+}
+
+/* Inverted button for use on full amber (#FEB400) sections */
+.si-btn--dark {
+  background: var(--si-black);
+  border-color: var(--si-black);
+  color: var(--si-amber);
+}
+
+.si-btn--dark:hover {
+  background: var(--si-surface);
+  border-color: var(--si-surface);
+  color: var(--si-white);
+}
+
+.si-btn--dark-line {
+  background: transparent;
+  border-color: var(--si-black);
+  color: var(--si-black);
+}
+
+.si-btn--dark-line:hover {
+  background: rgb(16 13 9 / .12);
+  border-color: var(--si-black);
+  color: var(--si-black);
+}
+
+.si-btn[aria-disabled="true"],
+.si-btn:disabled {
+  background: var(--si-disabled-bg);
+  border-color: var(--si-disabled-bg);
+  color: var(--si-disabled-fg);
+  cursor: not-allowed;
+}
+
+.si-link {
+  color: var(--si-amber);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+  transition: color var(--si-fast) var(--si-ease);
+}
+
+.si-link:hover {
+  color: var(--si-amber-hover);
+}
+
+/* Cards */
+.si-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--si-surface);
+  color: var(--si-white);
+  border: 1px solid var(--si-line);
+  border-radius: var(--si-radius);
+  overflow: hidden;
+  transition: border-color var(--si-base) var(--si-ease),
+    box-shadow var(--si-base) var(--si-ease);
+}
+
+.si-card--interactive:hover,
+.si-card.is-hover {
+  border-color: var(--si-amber);
+  box-shadow: var(--si-glow);
+}
+
+.si-card__media {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  width: 100%;
+  display: block;
+}
+
+.si-card__body {
+  display: grid;
+  gap: var(--si-3);
+  padding: var(--si-5);
+}
+
+/* Forms & Fields — label always visible above, no grain over forms */
+.si-field {
+  display: grid;
+  gap: var(--si-2);
+  font-family: var(--si-font-body);
+  font-size: var(--si-body);
+  line-height: 1.5;
+  text-align: left;
+}
+
+.si-field label {
+  font-weight: 600;
+  color: var(--si-white);
+  font-size: var(--si-small);
+}
+
+.si-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.625rem var(--si-4);
+  background: var(--si-surface);
+  color: var(--si-white);
+  border: 1px solid var(--si-line-strong);
+  border-radius: var(--si-radius);
+  font-family: var(--si-font-body);
+  font-size: var(--si-body);
+  line-height: 1.5;
+  transition: border-color var(--si-fast) var(--si-ease);
+}
+
+.si-input::placeholder {
+  color: rgb(217 192 138 / .72);
+}
+
+.si-input:hover {
+  border-color: var(--si-sand);
+}
+
+.si-input:focus {
+  border-color: var(--si-white);
+}
+
+.si-input[aria-invalid="true"] {
+  border: 2px solid var(--si-error);
+}
+
+.si-help {
+  font-size: var(--si-small);
+  color: var(--si-sand);
+  line-height: 1.45;
+}
+
+.si-help--error {
+  color: var(--si-error);
+  font-weight: 600;
+}
+
+.si-error-box {
+  border: 1px solid var(--si-error);
+  border-radius: var(--si-radius);
+  background: rgb(255 138 112 / .12);
+  color: var(--si-error);
+  padding: var(--si-3) var(--si-4);
+  font-size: var(--si-small);
+  font-weight: 600;
+}
+
+.si-success-box {
+  border: 1px solid rgb(126 217 154 / .4);
+  border-radius: var(--si-radius);
+  background: #102317;
+  color: var(--si-white);
+  padding: var(--si-3) var(--si-4);
+  font-size: var(--si-small);
+}
+
+/* Photo Treatment & Textures (only on backgrounds & photos, never over body text/forms/tables) */
+.si-duotone {
+  filter: grayscale(1) url("#si-duotone");
+}
+
+.si-grain {
+  position: relative;
+  isolation: isolate;
+}
+
+.si-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/brand/textures/halftone.webp") 0 0 / 720px auto;
+  mix-blend-mode: overlay;
+  opacity: 0.35;
+}
+}
+
+/* Motion — single easing curve cubic-bezier(.2, .7, .2, 1) */
+@keyframes siHeroRise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes siRibbonDrift {
+  0%, 100% {
+    transform: translate3d(-1%, 0, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(1%, 0, 0) scale(1.04);
+  }
+}
+
+@keyframes siMenuFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes beamSweepLeft {
+  0%, 100% {
+    transform: rotate(-16deg) scaleY(1);
+    opacity: 0.32;
+  }
+  50% {
+    transform: rotate(-5deg) scaleY(1.06);
+    opacity: 0.48;
+  }
+}
+
+@keyframes beamSweepRight {
+  0%, 100% {
+    transform: rotate(16deg) scaleY(1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: rotate(5deg) scaleY(1.05);
+    opacity: 0.44;
+  }
+}
+
+@keyframes eqBounce {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes emberFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(calc(var(--ember-drift, 20px) * 0.55), -52vh, 0) scale(0.75);
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(var(--ember-drift, 20px), -108vh, 0) scale(0.35);
+    opacity: 0;
+  }
+}
+
+.si-hero-rise {
+  animation: siHeroRise var(--si-slow) var(--si-ease) both;
+}
+
+.si-rise-delay-1 { animation-delay: 80ms; }
+.si-rise-delay-2 { animation-delay: 160ms; }
+.si-rise-delay-3 { animation-delay: 240ms; }
+
+.si-ribbon-drift {
+  animation: siRibbonDrift 20s var(--si-ease) infinite;
+}
+
+.si-menu-fade {
+  animation: siMenuFade var(--si-base) var(--si-ease) both;
+}
+
+.beam-left {
+  animation: beamSweepLeft 9s var(--si-ease) infinite;
+}
+
+.beam-right {
+  animation: beamSweepRight 10s var(--si-ease) infinite;
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqBounce 0.7s ease-in-out infinite;
+}
+
+.ember-particle {
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: emberFloat var(--ember-duration, 10s) linear var(--ember-delay, 0s) infinite;
+}
+
+/* Custom warm dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--si-black);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3a2e1d;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--si-amber);
+}
+
+/* Reduced motion: stop everything including light ribbon */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
