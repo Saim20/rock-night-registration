@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { getVenueMapUrl } from "@/lib/utils";
 
 type Props = {
   eventName: string;
   venue: string;
+  venueMapUrl?: string | null;
 };
 
 const FOOTER_LINKS = [
@@ -14,9 +16,11 @@ const FOOTER_LINKS = [
   { href: "/amp", label: "Stage Amp" },
 ];
 
-export function Footer({ eventName, venue }: Props) {
+export function Footer({ eventName, venue, venueMapUrl }: Props) {
+  const mapUrl = getVenueMapUrl(venue, venueMapUrl);
+
   return (
-    <footer className="mt-auto border-t border-[var(--si-line)] bg-[#100D09] pb-28 pt-12 sm:pb-24 sm:pt-14">
+    <footer className="relative z-10 mt-auto border-t border-[var(--si-line)] bg-[#100D09] pb-[calc(6.75rem+env(safe-area-inset-bottom))] pt-10 sm:pb-24 sm:pt-14">
       <div className="si-container flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
         {/* Official Sense it by Let's Vibe parent lockup (under 400px, generous clear space) */}
         <div className="space-y-3">
@@ -35,7 +39,16 @@ export function Footer({ eventName, venue }: Props) {
             />
           </Link>
           <p className="si-small max-w-[48ch]">
-            {eventName} &middot; {venue}. Music, fashion and art in Dhaka.
+            {eventName} &middot;{" "}
+            <a
+              href={mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-[#D9C08A]/50 underline-offset-4 transition-colors duration-[140ms] hover:text-[#FEB400] hover:decoration-[#FEB400]"
+            >
+              {venue}
+            </a>
+            . Music, fashion and art in Dhaka.
           </p>
         </div>
 

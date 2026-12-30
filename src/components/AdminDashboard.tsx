@@ -181,6 +181,9 @@ export function AdminDashboard({
     formatDateLocalInput(initialData?.settings?.event_date)
   );
   const [venue, setVenue] = useState(initialData?.settings?.venue ?? "");
+  const [venueMapUrl, setVenueMapUrl] = useState(
+    initialData?.settings?.venue_map_url ?? ""
+  );
   const [fbGroupName, setFbGroupName] = useState(
     initialData?.settings?.facebook_group_name ?? ""
   );
@@ -303,6 +306,7 @@ export function AdminDashboard({
         setEventSubtitle(s.event_subtitle);
         setEventDateLocal(formatDateLocalInput(s.event_date));
         setVenue(s.venue);
+        setVenueMapUrl(s.venue_map_url ?? "");
         setFbGroupName(s.facebook_group_name);
         setFbGroupUrl(s.facebook_group_url);
         setAutoPlayDefault(s.auto_play_default_song);
@@ -418,6 +422,7 @@ export function AdminDashboard({
         event_subtitle: eventSubtitle.trim(),
         event_date: isoDate,
         venue: venue.trim(),
+        venue_map_url: venueMapUrl.trim() || null,
         facebook_group_name: fbGroupName.trim(),
         facebook_group_url: fbGroupUrl.trim(),
         auto_play_default_song: autoPlayDefault,
@@ -1069,7 +1074,7 @@ export function AdminDashboard({
   const pendingFbCount = registrations.filter((r) => !r.added_to_fb_group).length;
 
   return (
-    <div className="si-container space-y-8 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container space-y-6 py-6 pb-12 sm:space-y-8 sm:py-14 sm:pb-20">
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 border-b border-[var(--si-line)] pb-6 sm:flex-row sm:items-end">
         <div className="space-y-2">
@@ -1153,7 +1158,7 @@ export function AdminDashboard({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="si-no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {(
           [
             { id: "stage", label: "Default Song & Event", icon: Radio },
@@ -1187,7 +1192,7 @@ export function AdminDashboard({
               type="button"
               aria-pressed={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[48px] items-center gap-2 rounded-[4px] border-2 px-4 text-[0.9375rem] font-semibold transition-colors duration-[140ms] ${
+              className={`inline-flex min-h-[48px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[4px] border-2 px-3.5 text-[0.875rem] font-semibold transition-colors duration-[140ms] sm:px-4 sm:text-[0.9375rem] ${
                 active
                   ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
                   : "border-[var(--si-line-strong)] bg-[#1C160E] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
@@ -1407,6 +1412,24 @@ export function AdminDashboard({
                   onChange={(e) => setVenue(e.target.value)}
                   className="si-input"
                 />
+              </div>
+
+              <div className="si-field">
+                <label htmlFor="ev-venue-map-url">
+                  Venue Google Maps URL (optional)
+                </label>
+                <input
+                  id="ev-venue-map-url"
+                  type="url"
+                  placeholder="https://maps.app.goo.gl/... or Google Maps place link"
+                  value={venueMapUrl}
+                  onChange={(e) => setVenueMapUrl(e.target.value)}
+                  className="si-input"
+                />
+                <span className="si-help">
+                  Powers the Open Location &amp; Get Directions buttons. Leave
+                  blank to search Google Maps by venue name.
+                </span>
               </div>
 
               <div className="si-field">

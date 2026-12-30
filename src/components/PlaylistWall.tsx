@@ -212,9 +212,9 @@ export function PlaylistWall({ initialItems }: Props) {
   }
 
   return (
-    <div className="si-container max-w-5xl space-y-8 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container max-w-5xl space-y-6 py-6 pb-12 sm:space-y-8 sm:py-14 sm:pb-20">
       {/* Header */}
-      <header className="flex flex-col items-start justify-between gap-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-6 sm:flex-row sm:items-end sm:p-8">
+      <header className="flex flex-col items-start justify-between gap-5 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:flex-row sm:items-end sm:gap-6 sm:p-8">
         <div className="space-y-3">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Disc3 className="h-4 w-4" />
@@ -287,7 +287,7 @@ export function PlaylistWall({ initialItems }: Props) {
         <form
           onSubmit={handleAddSong}
           noValidate
-          className="space-y-6 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-6 [box-shadow:var(--si-glow)] sm:p-8"
+          className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8"
         >
           <div className="space-y-2">
             <h2 className="si-h2 text-white">
@@ -358,6 +358,10 @@ export function PlaylistWall({ initialItems }: Props) {
                     id="pl-contact"
                     type="text"
                     required
+                    autoComplete="tel"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="017XXXXXXXX or anika@mail.com"
                     value={contactInput}
                     onChange={(e) => setContactInput(e.target.value)}
@@ -403,6 +407,10 @@ export function PlaylistWall({ initialItems }: Props) {
               <input
                 id="pl-link"
                 type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="https://open.spotify.com/track/..."
                 value={songLink}
                 onChange={(e) => setSongLink(e.target.value)}

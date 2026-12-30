@@ -297,9 +297,9 @@ export function InteractiveStageAmp() {
   }
 
   return (
-    <div className="si-container max-w-5xl space-y-6 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container max-w-5xl space-y-5 py-6 pb-12 sm:space-y-6 sm:py-14 sm:pb-20">
       {/* AMP HEAD: OSCILLOSCOPE + CHANNELS + LIVE KNOBS + FX PEDALS */}
-      <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5 sm:p-7">
+      <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
         <div className="grid items-center gap-6 lg:grid-cols-12">
           {/* Title + Channel Switcher */}
           <div className="space-y-4 lg:col-span-5">
@@ -377,7 +377,7 @@ export function InteractiveStageAmp() {
               max={100}
               value={drive}
               onChange={(e) => setDrive(Number(e.target.value))}
-              className="h-2.5 w-full cursor-pointer accent-[#FEB400]"
+              className="h-9 w-full cursor-pointer touch-pan-y accent-[#FEB400]"
             />
             <div className="mt-1.5 flex justify-between text-[0.75rem] text-[#D9C08A]">
               <span>Clean</span>
@@ -401,7 +401,7 @@ export function InteractiveStageAmp() {
               max={100}
               value={tone}
               onChange={(e) => setTone(Number(e.target.value))}
-              className="h-2.5 w-full cursor-pointer accent-[#FEB400]"
+              className="h-9 w-full cursor-pointer touch-pan-y accent-[#FEB400]"
             />
             <div className="mt-1.5 flex justify-between text-[0.75rem] text-[#D9C08A]">
               <span>Dark</span>
@@ -443,7 +443,7 @@ export function InteractiveStageAmp() {
       </section>
 
       {/* LOOP STATION & DRUM GROOVE DECK */}
-      <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5 sm:p-7">
+      <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Repeat className="h-5 w-5 text-[#FEB400]" />
@@ -605,16 +605,19 @@ export function InteractiveStageAmp() {
       </section>
 
       {/* PLAYABLE CHORDS (KEYS 1-8) + LEAD SOLO STRINGS (KEYS A-J) */}
-      <section className="space-y-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5 sm:p-7">
+      <section className="space-y-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
         {/* Power Chords */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="si-h3 text-white">
               Power <span className="si-key">chords</span>
             </h2>
-            <span className="si-small">Tap or press keys 1 &ndash; 8</span>
+            <span className="si-small">
+              <span className="sm:hidden">Tap pads to strum</span>
+              <span className="hidden sm:inline">Tap or press keys 1 &ndash; 8</span>
+            </span>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:grid-cols-8">
             {CHORDS.map((chord) => {
               const hit = activePad === chord.name;
               return (
@@ -622,15 +625,17 @@ export function InteractiveStageAmp() {
                   key={chord.name}
                   type="button"
                   onPointerDown={() => triggerChord(chord.name, chord.midi)}
-                  className={`flex min-h-[84px] flex-col items-center justify-center rounded-[4px] border-2 py-4 transition-colors duration-[140ms] ${
+                  className={`flex min-h-[68px] touch-none select-none flex-col items-center justify-center rounded-[4px] border-2 py-3 transition-colors duration-[140ms] sm:min-h-[84px] sm:py-4 ${
                     hit
                       ? "border-[#FEB400] bg-[#FEB400] text-[#100D09] [box-shadow:var(--si-glow)]"
                       : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
                   }`}
                 >
-                  <span className="si-h2 leading-none">{chord.name}</span>
+                  <span className="si-h3 leading-none sm:text-[1.75rem]">
+                    {chord.name}
+                  </span>
                   <span
-                    className={`si-label mt-2 text-[11px] ${
+                    className={`si-label mt-1.5 hidden text-[11px] sm:inline-block sm:mt-2 ${
                       hit ? "text-[#100D09]" : "text-[#D9C08A]"
                     }`}
                   >
@@ -649,9 +654,12 @@ export function InteractiveStageAmp() {
               Lead solo frets{" "}
               <span className="si-key">(E minor pentatonic)</span>
             </h2>
-            <span className="si-small">Tap or press A S D F G H J</span>
+            <span className="si-small">
+              <span className="sm:hidden">Tap to solo</span>
+              <span className="hidden sm:inline">Tap or press A S D F G H J</span>
+            </span>
           </div>
-          <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-7">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-2.5">
             {LEAD_NOTES.map((note) => {
               const hit = activePad === `Lead ${note.name}`;
               return (
@@ -659,7 +667,7 @@ export function InteractiveStageAmp() {
                   key={note.name}
                   type="button"
                   onPointerDown={() => triggerLead(note.name, note.midi)}
-                  className={`flex min-h-[72px] flex-col items-center justify-center rounded-[4px] border-2 py-3 transition-colors duration-[140ms] ${
+                  className={`flex min-h-[64px] touch-none select-none flex-col items-center justify-center rounded-[4px] border-2 py-2.5 transition-colors duration-[140ms] sm:min-h-[72px] sm:py-3 ${
                     hit
                       ? "border-[#FEB400] bg-[#FEB400] text-[#100D09] [box-shadow:var(--si-glow)]"
                       : "border-[var(--si-line-strong)] bg-[#100D09] text-[#FEB400] hover:border-[#FEB400]"
@@ -667,7 +675,7 @@ export function InteractiveStageAmp() {
                 >
                   <span className="si-h3 leading-none">{note.name}</span>
                   <span
-                    className={`si-label mt-1.5 text-[11px] ${
+                    className={`si-label mt-1.5 hidden text-[11px] sm:inline-block ${
                       hit ? "text-[#100D09]" : "text-[#D9C08A]"
                     }`}
                   >

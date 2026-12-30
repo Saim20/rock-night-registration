@@ -425,26 +425,28 @@ export function StageExperienceProvider({
     }
   }, [pathname, defaultSong, isMuted, volume, startPlaybackForSong]);
 
-  // Unlock audio smoothly on first interaction when auto_play_default_song is enabled
+  // Unlock audio smoothly on first user interaction when auto_play_default_song is enabled.
+  // Use `click` (not `pointerdown`) so iOS Safari unlocks WebAudio reliably and mobile button taps stay instant.
   useEffect(() => {
     if (!settings?.auto_play_default_song || !currentSong) return;
 
     const unlock = () => {
       if (hasUserInteractedRef.current) return;
       hasUserInteractedRef.current = true;
-      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("click", unlock);
       window.removeEventListener("keydown", unlock);
       const target = currentSongRef.current;
       if (!userPausedExplicitlyRef.current && !isPlayingRef.current && target) {
+        rockSynth.unlockSync();
         void startPlaybackForSong(target, isMuted ? 0 : volume, 650);
       }
     };
 
-    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("click", unlock, { passive: true });
     window.addEventListener("keydown", unlock, { passive: true });
 
     return () => {
-      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("click", unlock);
       window.removeEventListener("keydown", unlock);
     };
   }, [
@@ -647,7 +649,7 @@ export function StageExperienceProvider({
       {/* Global Warm Black Stage Backdrop — heavily dimmed blurred stage photo merged with Sense it light ribbon */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#100D09]"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#100D09] [contain:strict]"
       >
         <div className="si-grain relative h-full w-full">
           {/* Heavily dimmed & blurred stage/band photo */}
@@ -681,7 +683,7 @@ export function StageExperienceProvider({
       {/* Warm Amber Stage Spotlights Layer (always on) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+        className="pointer-events-none fixed inset-0 z-[1] overflow-hidden [contain:strict]"
       >
         <div
           className="beam-left absolute -top-24 left-[5%] h-[76vh] w-[36vw] origin-top rounded-full blur-3xl"
@@ -699,10 +701,10 @@ export function StageExperienceProvider({
         />
       </div>
 
-      {/* Lighters Up Floating Warm Amber Embers (always on, scattered mid-flight from frame 0) */}
+      {/* Lighters Up Floating Warm Amber Embers (floats gently above page content at z-20, behind Navbar/Player/Modals) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+        className="pointer-events-none fixed inset-0 z-20 overflow-hidden [contain:strict]"
       >
         {EMBER_PARTICLES.map((ember, i) => (
           <span
@@ -730,7 +732,7 @@ export function StageExperienceProvider({
         ))}
       </div>
 
-      <div className="relative z-10 flex min-h-screen flex-col">
+      <div className="relative flex min-h-dvh flex-col">
         {children}
       </div>
       <StudentLoginModal />

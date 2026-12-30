@@ -1,12 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Hash, LogOut, UserCheck, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Hash,
+  LogOut,
+  MapPin,
+  Navigation,
+  UserCheck,
+  X,
+} from "lucide-react";
+import { getVenueDirectionsUrl, getVenueMapUrl } from "@/lib/utils";
 import { useStageExperience } from "@/components/StageExperienceProvider";
 
 export function StudentLoginModal() {
   const {
+    settings,
     loginModalOpen,
     loginModalReason,
     studentSession,
@@ -14,6 +26,14 @@ export function StudentLoginModal() {
     loginWithCredentials,
     logoutStudent,
   } = useStageExperience();
+
+  const venueName =
+    settings?.venue ?? "IBA Courtyard & Auditorium, University of Dhaka";
+  const locationUrl = getVenueMapUrl(venueName, settings?.venue_map_url);
+  const directionsUrl = getVenueDirectionsUrl(
+    venueName,
+    settings?.venue_map_url
+  );
 
   const [rollInput, setRollInput] = useState("");
   const [contactInput, setContactInput] = useState("");
@@ -25,16 +45,19 @@ export function StudentLoginModal() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeLoginModal();
     };
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [loginModalOpen, closeLoginModal]);
 
-  if (!loginModalOpen) return null;
+  if (!loginModalOpen || typeof document === "undefined") return null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,9 +80,9 @@ export function StudentLoginModal() {
     }
   }
 
-  return (
+  return createPortal(
     <div
-      className="si-menu-fade fixed inset-0 z-50 flex items-center justify-center bg-[#100D09]/88 p-4 backdrop-blur-sm"
+      className="si-menu-fade fixed inset-0 z-[70] flex items-center justify-center overscroll-contain bg-[#100D09]/88 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="student-modal-heading"
@@ -67,7 +90,7 @@ export function StudentLoginModal() {
         if (e.target === e.currentTarget) closeLoginModal();
       }}
     >
-      <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-6 [box-shadow:var(--si-glow)] sm:p-8">
+      <div className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-5 [box-shadow:var(--si-glow)] sm:p-8">
         <button
           type="button"
           onClick={closeLoginModal}
@@ -95,7 +118,33 @@ export function StudentLoginModal() {
                 Your requests and upvotes stay linked to your registration.
               </p>
             </div>
-            <div className="flex flex-col gap-3 pt-2">
+            <div className="space-y-2.5 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-3.5">
+              <div className="flex items-center gap-2 text-[0.875rem] font-semibold text-white">
+                <MapPin className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                <span className="truncate">{venueName}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                <a
+                  href={locationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] px-3 text-[0.8125rem] font-semibold text-white transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400]"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-[#FEB400]" />
+                  <span>Open Location</span>
+                </a>
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] px-3 text-[0.8125rem] font-semibold text-white transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400]"
+                >
+                  <Navigation className="h-3.5 w-3.5 text-[#FEB400]" />
+                  <span>Get Directions</span>
+                </a>
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 pt-1">
               <button
                 type="button"
                 onClick={closeLoginModal}
@@ -138,7 +187,7 @@ export function StudentLoginModal() {
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={5}
-                  autoFocus
+                  enterKeyHint="next"
                   required
                   aria-invalid={Boolean(errorMsg)}
                   placeholder="e.g. 15 or 112"
@@ -156,6 +205,11 @@ export function StudentLoginModal() {
                   id="student-contact-input"
                   type="text"
                   required
+                  autoComplete="tel"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                   aria-invalid={Boolean(errorMsg)}
                   placeholder="017XXXXXXXX or you@gmail.com"
                   value={contactInput}
@@ -198,6 +252,7 @@ export function StudentLoginModal() {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

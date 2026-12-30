@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Anek_Bangla } from "next/font/google";
 import "./globals.css";
@@ -31,6 +31,14 @@ export const metadata: Metadata = {
     "Check in with your IBA batch for Rock Night 2027, explore the performing bands, vote on IBA student stage song requests, and shape the playlist.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#100D09",
+  colorScheme: "dark",
+};
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -41,6 +49,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${camel.variable} ${anekBangla.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#100D09] text-white">
@@ -73,7 +82,7 @@ export default async function RootLayout({
           initialDefaultSong={defaultSong}
         >
           <Navbar />
-          <main id="main-content" className="flex flex-1 flex-col">
+          <main id="main-content" className="relative z-10 flex flex-1 flex-col">
             {children}
           </main>
           <Footer
@@ -81,6 +90,7 @@ export default async function RootLayout({
             venue={
               settings?.venue ?? "IBA Courtyard & Auditorium, University of Dhaka"
             }
+            venueMapUrl={settings?.venue_map_url ?? null}
           />
           <PersistentAudioPlayer />
         </StageExperienceProvider>

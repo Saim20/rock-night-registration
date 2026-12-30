@@ -26,11 +26,11 @@
   --si-font-display: var(--font-camel), "Camel", "Arial Black", sans-serif; /* [C] */
   --si-font-body: var(--font-anek-bangla), "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif; /* [P] */
   --si-font-bangla: "Li Abu J M Akkas Unicode", var(--font-anek-bangla), "Anek Bangla", sans-serif; /* [C] */
-  --si-display: clamp(2.25rem, 1.4rem + 3.4vw, 4.5rem);   /* 36 to 72 — bold hero scale */
-  --si-h1: clamp(1.875rem, 1.35rem + 2vw, 3.25rem);       /* 30 to 52 */
-  --si-h2: clamp(1.5rem, 1.2rem + 1.2vw, 2.35rem);        /* 24 to 38 */
-  --si-h3: clamp(1.1875rem, 1.08rem + .4vw, 1.45rem);     /* 19 to 23 */
-  --si-lead: clamp(1.0625rem, 1rem + .25vw, 1.25rem);     /* 17 to 20 */
+  --si-display: clamp(2.125rem, 1.25rem + 3.6vw, 4.5rem); /* 34 to 72 — bold hero scale */
+  --si-h1: clamp(1.75rem, 1.25rem + 2vw, 3.25rem);        /* 28 to 52 */
+  --si-h2: clamp(1.375rem, 1.15rem + 1.2vw, 2.35rem);     /* 22 to 38 */
+  --si-h3: clamp(1.125rem, 1.04rem + .4vw, 1.45rem);      /* 18 to 23 */
+  --si-lead: clamp(1rem, .96rem + .25vw, 1.25rem);        /* 16 to 20 */
   --si-body: 1.0625rem;         /* 17 */
   --si-small: .9375rem;         /* 15 */
   --si-label: .875rem;          /* 14, Camel */
@@ -39,7 +39,7 @@
   --si-1: .25rem;  --si-2: .5rem;   --si-3: .75rem;  --si-4: 1rem;
   --si-5: 1.5rem;  --si-6: 2rem;    --si-7: 3rem;    --si-8: 4rem;
   --si-9: 6rem;    --si-10: 8rem;
-  --si-gutter: clamp(1.25rem, 5vw, 5rem);
+  --si-gutter: clamp(1rem, 4.5vw, 5rem);
   --si-max: 1280px;
 
   /* shape, light, motion */
@@ -81,6 +81,13 @@
     line-height: 1.6;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Snappy mobile tap handling without double-tap zoom delay */
+  :where(a, button, [role="button"], input, select, textarea, label) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgb(254 180 0 / .22);
   }
 
   /* WCAG 2.2 AA: 3px white focus ring with 3px gap on every control */
@@ -564,6 +571,22 @@
 
 .ember-particle {
   will-change: transform, opacity;
+}
+
+.si-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.si-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Lighter GPU load on mobile viewports while preserving stage atmosphere */
+@media (max-width: 767px) {
+  .ember-particle:nth-child(n + 13) {
+    display: none;
+  }
 }
 
 /* Custom warm dark scrollbars */

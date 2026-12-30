@@ -204,9 +204,9 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
   }
 
   return (
-    <div className="si-container space-y-6 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container space-y-5 py-6 pb-12 sm:space-y-6 sm:py-14 sm:pb-20">
       {/* Page Header */}
-      <header className="flex flex-col items-start justify-between gap-5 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5 sm:flex-row sm:items-end sm:p-7">
+      <header className="flex flex-col items-start justify-between gap-4 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:flex-row sm:items-end sm:gap-5 sm:p-7">
         <div className="space-y-2.5">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Mic2 className="h-4 w-4" />
@@ -216,7 +216,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
             Want someone to sing <span className="si-key">your pick?</span>
           </h1>
           <p className="si-lead max-w-[58ch] text-[#D9C08A]">
-            Put in your request or upvote someone else&apos;s. P.S. You can also
+            Put in your request, upvote someone else&apos;s. P.S. You can also
             do something fun, say, a bounty.
           </p>
         </div>
@@ -279,7 +279,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="space-y-6 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-6 [box-shadow:var(--si-glow)] sm:p-8"
+          className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8"
         >
           <div className="space-y-2">
             <h2 className="si-h2 text-white">
@@ -350,6 +350,10 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
                     id="req-contact"
                     type="text"
                     required
+                    autoComplete="tel"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="017XXXXXXXX or anika@mail.com"
                     value={contactInput}
                     onChange={(e) => setContactInput(e.target.value)}
@@ -500,7 +504,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
                         ? `Upvoted ${req.song_title} (${req.upvotes} votes)`
                         : `Upvote ${req.song_title} (${req.upvotes} votes)`
                     }
-                    className={`inline-flex min-h-[44px] min-w-[70px] shrink-0 items-center justify-center gap-1.5 rounded-[4px] border-2 px-3 transition-colors duration-[140ms] ${
+                    className={`ml-auto inline-flex min-h-[44px] min-w-[70px] shrink-0 items-center justify-center gap-1.5 rounded-[4px] border-2 px-3 transition-colors duration-[140ms] sm:ml-0 ${
                       voted
                         ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
                         : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"

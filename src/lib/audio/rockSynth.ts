@@ -79,8 +79,14 @@ const PRESETS: Record<string, PresetPattern> = {
   },
 };
 
+const DISTORTION_CURVE_CACHE = new Map<number, Float32Array<ArrayBuffer>>();
+
 function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
-  const samples = 44100;
+  const key = Math.round(amount * 10);
+  const cached = DISTORTION_CURVE_CACHE.get(key);
+  if (cached) return cached;
+
+  const samples = 4096;
   const buffer = new ArrayBuffer(samples * 4);
   const curve = new Float32Array(buffer);
   const deg = Math.PI / 180;
@@ -88,6 +94,7 @@ function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
     const x = (i * 2) / samples - 1;
     curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
   }
+  DISTORTION_CURVE_CACHE.set(key, curve);
   return curve;
 }
 
@@ -392,6 +399,10 @@ class RockSynthEngine {
 
     this.bufferCache.set(cacheKey, loopBuffer);
     return loopBuffer;
+  }
+
+  public unlockSync() {
+    this.ensureContext();
   }
 
   public setVolume(v: number) {

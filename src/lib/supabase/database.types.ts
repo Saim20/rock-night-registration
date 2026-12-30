@@ -301,6 +301,7 @@ export type Database = {
           id: number;
           updated_at: string;
           venue: string;
+          venue_map_url: string | null;
         };
         Insert: {
           auto_play_default_song?: boolean;
@@ -313,6 +314,7 @@ export type Database = {
           id?: number;
           updated_at?: string;
           venue?: string;
+          venue_map_url?: string | null;
         };
         Update: {
           auto_play_default_song?: boolean;
@@ -325,6 +327,7 @@ export type Database = {
           id?: number;
           updated_at?: string;
           venue?: string;
+          venue_map_url?: string | null;
         };
         Relationships: [
           {

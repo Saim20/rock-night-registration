@@ -31,7 +31,7 @@ export default async function SongDetailPage({
   const otherSongs = bandSongs.filter((s) => s.id !== song.id);
 
   return (
-    <div className="si-container max-w-4xl space-y-10 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container max-w-4xl space-y-8 py-6 pb-12 sm:space-y-10 sm:py-14 sm:pb-20">
       <StagePageSync backdropUrl={cover} song={song} />
 
       <div className="space-y-5">
@@ -46,9 +46,9 @@ export default async function SongDetailPage({
         </div>
 
         {/* Song Hero Card */}
-        <section className="si-card p-6 sm:p-8">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            <div className="si-grain aspect-square w-full max-w-[260px] shrink-0 overflow-hidden border border-[var(--si-line)] bg-[#100D09] sm:h-48 sm:w-48 sm:max-w-none">
+        <section className="si-card p-4 sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+            <div className="si-grain mx-auto aspect-square w-full max-w-[220px] shrink-0 overflow-hidden border border-[var(--si-line)] bg-[#100D09] sm:mx-0 sm:h-48 sm:w-48 sm:max-w-none">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={cover}
@@ -118,9 +118,9 @@ export default async function SongDetailPage({
       )}
 
       {/* Lyrics */}
-      <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-6 sm:p-10">
+      <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5 sm:p-10">
         <h2 className="si-h2 text-white">Lyrics</h2>
-        <pre className="mt-5 max-w-[65ch] whitespace-pre-wrap break-words font-sans text-[1.0625rem] leading-9 text-white/95 sm:text-[1.125rem]">
+        <pre className="mt-4 max-w-[65ch] whitespace-pre-wrap break-words font-sans text-[1rem] leading-8 text-white/95 sm:mt-5 sm:text-[1.125rem] sm:leading-9">
           {song.lyrics || "Lyrics coming soon."}
         </pre>
       </section>

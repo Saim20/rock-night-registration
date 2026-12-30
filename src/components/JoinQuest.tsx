@@ -10,9 +10,11 @@ import {
   MapPin,
   Mic2,
   Music,
+  Navigation,
   Users,
 } from "lucide-react";
 import { rockSynth } from "@/lib/audio/rockSynth";
+import { getVenueDirectionsUrl, getVenueMapUrl } from "@/lib/utils";
 import { FacebookIcon } from "@/components/Icons";
 import { useStageExperience } from "@/components/StageExperienceProvider";
 
@@ -21,6 +23,7 @@ type Props = {
   eventSubtitle: string;
   eventDate: string;
   venue: string;
+  venueMapUrl?: string | null;
   facebookGroupUrl: string;
   initialTotalGoing: number;
 };
@@ -54,11 +57,14 @@ export function JoinQuest({
   eventSubtitle,
   eventDate,
   venue,
+  venueMapUrl,
   facebookGroupUrl,
   initialTotalGoing,
 }: Props) {
   const { studentSession, openLoginModal } = useStageExperience();
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
+  const locationUrl = getVenueMapUrl(venue, venueMapUrl);
+  const directionsUrl = getVenueDirectionsUrl(venue, venueMapUrl);
 
   useEffect(() => {
     const initial = window.setTimeout(() => {
@@ -93,17 +99,17 @@ export function JoinQuest({
   return (
     <div className="flex flex-1 flex-col">
       {/* HERO SECTION — Centered over global dimmed & blurred amber-duotone stage background */}
-      <section className="flex flex-1 flex-col items-center justify-center py-12 sm:py-16 lg:py-20">
-        <div className="si-container flex max-w-3xl flex-col items-center space-y-6 text-center">
+      <section className="flex flex-1 flex-col items-center justify-center py-8 sm:py-16 lg:py-20">
+        <div className="si-container flex max-w-3xl flex-col items-center space-y-5 text-center sm:space-y-6">
           {/* Event Branding: Sense it by Let's Vibe lockup + PRESENTS (Page 16 centered event header) */}
-          <div className="si-hero-rise flex flex-col items-center gap-3 pt-2">
+          <div className="si-hero-rise flex flex-col items-center gap-2.5 pt-1 sm:gap-3 sm:pt-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/brand/logo/sense-it-by-lets-vibe.png"
               alt="Sense it by Let's Vibe"
               width={180}
               height={62}
-              className="h-auto w-[156px] sm:w-[180px]"
+              className="h-auto w-[140px] sm:w-[180px]"
             />
             <span className="si-label text-[#D9C08A]">Presents</span>
           </div>
@@ -129,14 +135,20 @@ export function JoinQuest({
                 {formattedDay} &middot; {formattedTime}
               </span>
             </span>
-            <span className="inline-flex items-center gap-2">
+            <a
+              href={locationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 underline decoration-[#FEB400]/50 underline-offset-4 transition-colors duration-[140ms] hover:text-[#FEB400] hover:decoration-[#FEB400]"
+            >
               <MapPin className="h-4 w-4 text-[#FEB400]" />
               <span>{venue}</span>
-            </span>
+              <ExternalLink className="h-3.5 w-3.5 text-[#FEB400]/80" />
+            </a>
           </div>
 
           {/* Crisp Countdown Tiles */}
-          <div className="si-hero-rise si-rise-delay-3 grid w-full max-w-md grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="si-hero-rise si-rise-delay-3 grid w-full max-w-md grid-cols-4 gap-2 sm:gap-3">
             {[
               {
                 k: "Days",
@@ -157,7 +169,7 @@ export function JoinQuest({
             ].map((item) => (
               <div
                 key={item.k}
-                className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E]/90 px-2 py-3 text-center backdrop-blur-sm"
+                className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E]/90 px-1.5 py-2.5 text-center backdrop-blur-sm sm:px-2 sm:py-3"
               >
                 <div className="si-num text-2xl leading-none text-white min-[400px]:text-3xl sm:text-4xl">
                   {item.v}
@@ -203,6 +215,28 @@ export function JoinQuest({
                   <FacebookIcon className="h-4 w-4" />
                   <span>Facebook Group</span>
                   <ExternalLink className="h-4 w-4" />
+                </a>
+              </div>
+
+              {/* Google Maps Venue Actions (visible after joining) */}
+              <div className="flex w-full flex-col items-center justify-center gap-2.5 sm:w-auto sm:flex-row">
+                <a
+                  href={locationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] px-4 text-[0.9375rem] font-semibold text-white transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400] sm:w-auto"
+                >
+                  <MapPin className="h-4 w-4 text-[#FEB400]" />
+                  <span>Open Location</span>
+                </a>
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] px-4 text-[0.9375rem] font-semibold text-white transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400] sm:w-auto"
+                >
+                  <Navigation className="h-4 w-4 text-[#FEB400]" />
+                  <span>Get Directions</span>
                 </a>
               </div>
 
@@ -271,7 +305,7 @@ export function JoinQuest({
       </section>
 
       {/* ONE FULL AMBER SECTION — Turn in the story (Bronze #483701 headline + Black #100D09 copy, zero white on amber) */}
-      <section className="si-on-amber w-full bg-[#FEB400] py-16 text-[#100D09] sm:py-24">
+      <section className="si-on-amber w-full bg-[#FEB400] py-12 text-[#100D09] sm:py-24">
         <div className="si-container flex flex-col items-center space-y-6 text-center">
           <p className="si-label text-[#100D09]">
             Live Requests &middot; IBA Student Stage
@@ -280,7 +314,7 @@ export function JoinQuest({
             Want someone to sing your pick?
           </h2>
           <p className="si-lead max-w-[54ch] font-semibold text-[#100D09]">
-            Put in your request or upvote someone else&apos;s &mdash; or drop
+            Put in your request, upvote someone else&apos;s &mdash; or drop
             something fun, like a bounty. You can also add one track to the
             official Rock Night 2027 playlist.
           </p>

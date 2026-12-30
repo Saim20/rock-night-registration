@@ -23,6 +23,8 @@ export default async function RollCallPage({
         settings?.facebook_group_url ??
         "https://www.facebook.com/groups/iba-du-rock-night-2027"
       }
+      venue={settings?.venue ?? "IBA Courtyard & Auditorium, University of Dhaka"}
+      venueMapUrl={settings?.venue_map_url ?? null}
       initialUpdateMode={resolvedParams?.update === "1"}
     />
   );

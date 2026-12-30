@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -39,6 +39,7 @@ function toSongWithBand(band: BandWithSongs, songIndex = 0): SongWithBand | null
 
 export function BandCarousel({ bands }: Props) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const {
     currentSong,
     isPlaying,
@@ -71,6 +72,25 @@ export function BandCarousel({ bands }: Props) {
   const goNext = useCallback(() => {
     setActiveIndex((idx) => (idx + 1) % bands.length);
   }, [bands.length]);
+
+  function handleTouchStart(e: React.TouchEvent) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = e.changedTouches[0];
+    if (!start || !touch || bands.length <= 1) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  }
 
   // Manual keyboard arrow navigation (NO auto-advance!)
   useEffect(() => {
@@ -130,19 +150,41 @@ export function BandCarousel({ bands }: Props) {
     isPlaying && activeBand.songs.some((s) => s.id === currentSong?.id);
 
   return (
-    <div className="si-container flex flex-1 flex-col justify-center py-10 pb-16 sm:py-14 sm:pb-20">
-      <div className="space-y-6">
+    <div className="si-container flex flex-1 flex-col justify-center py-6 pb-12 sm:py-14 sm:pb-20">
+      <div className="space-y-5 sm:space-y-6">
         {/* Page Heading + Manual Band Selector Strip (01 / 02 / 03 — NO auto-advance) */}
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2">
-            <p className="si-label text-[#D9C08A]">Music &middot; Lineup</p>
-            <h1 className="si-h1 text-white">
-              Performing <span className="si-key">bands</span>
-            </h1>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-5">
+          <div className="flex items-end justify-between gap-3">
+            <div className="space-y-1.5 sm:space-y-2">
+              <p className="si-label text-[#D9C08A]">Music &middot; Lineup</p>
+              <h1 className="si-h1 text-white">
+                Performing <span className="si-key">bands</span>
+              </h1>
+            </div>
+
+            {/* Compact mobile Prev/Next controls right beside heading */}
+            <div className="flex shrink-0 items-center gap-2 sm:hidden">
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous band"
+                className="flex h-11 w-11 items-center justify-center rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] text-white transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400]"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next band"
+                className="flex h-11 w-11 items-center justify-center rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] text-white transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400]"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="si-no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {bands.map((band, idx) => {
                 const selected = idx === safeIndex;
                 return (
@@ -151,7 +193,7 @@ export function BandCarousel({ bands }: Props) {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setActiveIndex(idx)}
-                    className={`inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-[4px] border-2 px-3.5 text-left text-[0.9375rem] font-semibold transition-colors duration-[140ms] sm:px-4 ${
+                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[4px] border-2 px-3 text-left text-[0.875rem] font-semibold transition-colors duration-[140ms] sm:max-w-full sm:px-4 sm:text-[0.9375rem] ${
                       selected
                         ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
                         : "border-[var(--si-line-strong)] bg-[#1C160E] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
@@ -170,7 +212,7 @@ export function BandCarousel({ bands }: Props) {
               })}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden shrink-0 items-center gap-2 sm:flex">
               <button
                 type="button"
                 onClick={goPrev}
@@ -191,9 +233,11 @@ export function BandCarousel({ bands }: Props) {
           </div>
         </div>
 
-        {/* Focused Single-Band Sense it Stage Card */}
+        {/* Focused Single-Band Sense it Stage Card (touch-swipe enabled on mobile) */}
         <article
           key={activeBand.id}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
           className="si-card si-card--interactive"
         >
           <div className="grid lg:grid-cols-12">
@@ -255,7 +299,7 @@ export function BandCarousel({ bands }: Props) {
             </div>
 
             {/* Right: Camel Bold Band Info + Tracklist */}
-            <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7 lg:p-10">
+            <div className="flex flex-col justify-between p-4 sm:p-8 lg:col-span-7 lg:p-10">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="si-label rounded-[4px] bg-[#FEB400] px-2.5 py-1 text-[#100D09]">

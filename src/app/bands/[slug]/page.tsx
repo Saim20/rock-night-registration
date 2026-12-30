@@ -56,7 +56,7 @@ export default async function BandDetailPage({
     : null;
 
   return (
-    <div className="si-container space-y-12 py-10 pb-16 sm:py-14 sm:pb-20">
+    <div className="si-container space-y-10 py-6 pb-12 sm:space-y-12 sm:py-14 sm:pb-20">
       <StagePageSync backdropUrl={cover} song={leadSong} />
 
       <div className="space-y-5">
@@ -82,7 +82,7 @@ export default async function BandDetailPage({
               />
             </div>
 
-            <div className="flex flex-col justify-center space-y-5 p-6 sm:p-10 lg:col-span-7">
+            <div className="flex flex-col justify-center space-y-4 p-4 sm:space-y-5 sm:p-10 lg:col-span-7">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="si-label rounded-[4px] bg-[#FEB400] px-2.5 py-1 text-[#100D09]">
                   {band.genre}

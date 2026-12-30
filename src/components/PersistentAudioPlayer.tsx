@@ -67,7 +67,7 @@ export function PersistentAudioPlayer() {
                 {currentSong.band.name}
               </Link>
               {awaitingGesture && !isPlaying && (
-                <span className="hidden font-semibold text-[#FEB400] sm:inline">
+                <span className="shrink-0 font-semibold text-[#FEB400]">
                   &middot; Tap Play
                 </span>
               )}
