@@ -119,7 +119,7 @@ export function PlaylistWall({ initialItems }: Props) {
         if (error.code === "23505") {
           setFeedback({
             type: "err",
-            text: "You already added your 1 song to the IBA playlist.",
+            text: "You already added your 1 song to the Rock Night playlist.",
           });
         } else if (error.message?.includes("NOT_REGISTERED")) {
           setFeedback({
@@ -144,7 +144,7 @@ export function PlaylistWall({ initialItems }: Props) {
       rockSynth.strumChord(57, 22);
       setFeedback({
         type: "ok",
-        text: `"${songTitle.trim()}" is now on the IBA Rock Night 2027 Playlist.`,
+        text: `"${songTitle.trim()}" is now on the Rock Night playlist.`,
       });
       setSongTitle("");
       setArtistName("");
@@ -218,14 +218,15 @@ export function PlaylistWall({ initialItems }: Props) {
         <div className="space-y-3">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Disc3 className="h-4 w-4" />
-            <span>Music &middot; 1 Song Per Student</span>
+            <span>In Memory of Rock Night &middot; 1 Song Per Person</span>
           </span>
           <h1 className="si-h1 text-white">
-            IBA 2027 <span className="si-key">playlist</span>
+            Rock Night <span className="si-key">playlist</span>
           </h1>
-          <p className="si-lead max-w-[52ch] text-[#D9C08A]">
-            Drop one track to build our official Rock Night 2027 crowd playlist
-            together.
+          <p className="si-lead max-w-[56ch] text-[#D9C08A]">
+            Just a playlist we&apos;re making together in memory of Rock Night,
+            built with one song from everyone &mdash; a shared soundtrack to
+            look back on.
           </p>
         </div>
 
@@ -291,7 +292,8 @@ export function PlaylistWall({ initialItems }: Props) {
         >
           <div className="space-y-2">
             <h2 className="si-h2 text-white">
-              Your 1 track for the <span className="si-key">IBA playlist</span>
+              Your 1 song for the{" "}
+              <span className="si-key">Rock Night playlist</span>
             </h2>
             {studentSession ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-4 py-3 text-[0.9375rem]">
@@ -420,13 +422,13 @@ export function PlaylistWall({ initialItems }: Props) {
 
             <div className="si-field sm:col-span-2">
               <label htmlFor="pl-shoutout">
-                Hype shoutout for your batch (optional)
+                Note or memory to leave with your song (optional)
               </label>
               <input
                 id="pl-shoutout"
                 type="text"
                 maxLength={180}
-                placeholder="Turn it up for BBA 33!"
+                placeholder="The song that'll always remind me of IBA & BBA 33"
                 value={shoutout}
                 onChange={(e) => setShoutout(e.target.value)}
                 className="si-input"
@@ -452,9 +454,9 @@ export function PlaylistWall({ initialItems }: Props) {
       <div className="grid gap-5 md:grid-cols-2">
         {items.length === 0 ? (
           <div className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-10 text-center md:col-span-2">
-            <h2 className="si-h3 text-white">Playlist is open</h2>
+            <h2 className="si-h3 text-white">Start the playlist</h2>
             <p className="si-body mt-2 text-[#D9C08A]">
-              Add the first track to kick off the IBA Rock Night 2027 playlist.
+              Add the first song to kick off our Rock Night memory playlist.
             </p>
           </div>
         ) : (

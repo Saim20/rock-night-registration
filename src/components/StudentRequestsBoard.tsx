@@ -6,6 +6,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronUp,
+  Info,
   Mic2,
   Plus,
   Send,
@@ -219,6 +220,13 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
             Put in your request, upvote someone else&apos;s. P.S. You can also
             do something fun, say, a bounty.
           </p>
+          <p className="inline-flex items-start gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-3 py-2 text-[0.875rem] leading-snug text-[#D9C08A]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#FEB400]" />
+            <span>
+              Heads up: this is just a song request and does not guarantee
+              someone will actually sing it on stage.
+            </span>
+          </p>
         </div>
 
         <button
@@ -420,12 +428,16 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
+          <div className="flex flex-col-reverse items-start justify-between gap-3 pt-2 sm:flex-row sm:items-center">
+            <p className="si-small text-[0.8125rem]">
+              Just a song request &mdash; posting does not guarantee someone
+              will sing it.
+            </p>
             <button
               type="submit"
               disabled={submitting}
               aria-busy={submitting}
-              className="si-btn w-full sm:w-auto sm:min-w-[180px]"
+              className="si-btn w-full shrink-0 sm:w-auto sm:min-w-[180px]"
             >
               <Send className="h-4 w-4" />
               <span>{submitting ? "Posting" : "Post Request"}</span>

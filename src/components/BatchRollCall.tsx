@@ -518,33 +518,48 @@ export function BatchRollCall({
               <div className="grid gap-3 border-t border-[var(--si-line)] pt-6 sm:grid-cols-3">
                 <Link
                   href="/bands"
-                  className="si-card si-card--interactive flex-row items-center justify-between p-4"
+                  className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
                 >
-                  <span className="inline-flex items-center gap-2 font-semibold text-white">
-                    <Mic2 className="h-4 w-4 text-[#FEB400]" />
-                    <span>Band Lineup</span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-[#FEB400]" />
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-2 font-semibold text-white">
+                      <Mic2 className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                      <span>Band Lineup</span>
+                    </span>
+                    <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
+                      Performing bands &amp; songs
+                    </span>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
                 </Link>
                 <Link
                   href="/requests"
-                  className="si-card si-card--interactive flex-row items-center justify-between p-4"
+                  className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
                 >
-                  <span className="inline-flex items-center gap-2 font-semibold text-white">
-                    <Sparkles className="h-4 w-4 text-[#FEB400]" />
-                    <span>Live Requests</span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-[#FEB400]" />
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-2 font-semibold text-white">
+                      <Sparkles className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                      <span>Live Requests</span>
+                    </span>
+                    <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
+                      Student stage song requests
+                    </span>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
                 </Link>
                 <Link
                   href="/playlist"
-                  className="si-card si-card--interactive flex-row items-center justify-between p-4"
+                  className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
                 >
-                  <span className="inline-flex items-center gap-2 font-semibold text-white">
-                    <Music className="h-4 w-4 text-[#FEB400]" />
-                    <span>IBA Playlist</span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-[#FEB400]" />
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-2 font-semibold text-white">
+                      <Music className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                      <span>Playlist</span>
+                    </span>
+                    <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
+                      In memory of Rock Night
+                    </span>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
                 </Link>
               </div>
 
@@ -762,41 +777,56 @@ export function BatchRollCall({
                   </div>
                 </div>
 
-                {/* 4. Contact + Facebook URL side-by-side on desktop */}
-                <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-3">
-                  <div className="si-field !gap-1.5">
-                    <label htmlFor="rc-contact">Mobile or email</label>
-                    <input
-                      id="rc-contact"
-                      type="text"
-                      required
-                      autoComplete="tel"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      enterKeyHint="next"
-                      placeholder="017XXXXXXXX or mail@iba.edu"
-                      value={displayedContact}
-                      onChange={(e) => setContact(e.target.value)}
-                      className="si-input !min-h-[44px] !py-2"
-                    />
-                  </div>
+                {/* 4. Mobile or email */}
+                <div className="si-field !gap-1.5">
+                  <label htmlFor="rc-contact">Mobile or email</label>
+                  <input
+                    id="rc-contact"
+                    type="text"
+                    required
+                    autoComplete="tel"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    placeholder="017XXXXXXXX or mail@iba.edu"
+                    value={displayedContact}
+                    onChange={(e) => setContact(e.target.value)}
+                    className="si-input !min-h-[44px] !py-2"
+                  />
+                </div>
 
-                  <div className="si-field !gap-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label htmlFor="rc-facebook">Facebook profile URL</label>
-                      <a
-                        href="https://www.facebook.com/me"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={handleOpenFacebookProfile}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-[#FEB400]/40 bg-[#FEB400]/10 px-2.5 py-1 text-[0.75rem] font-semibold text-[#FEB400] transition-colors duration-[140ms] hover:border-[#FEB400] hover:bg-[#FEB400]/20 hover:text-[#FFC94D]"
-                      >
-                        <FacebookIcon className="h-3.5 w-3.5 shrink-0" />
-                        <span>Open FB profile</span>
-                        <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
-                    </div>
+                {/* 5. Facebook profile URL — merged single box with distinct welcoming Open button */}
+                <div className="si-field !gap-1.5">
+                  <label htmlFor="rc-facebook">Facebook profile URL</label>
+
+                  <div className="rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] transition-colors duration-[140ms] hover:border-[#D9C08A] focus-within:border-white">
+                    <a
+                      href="https://www.facebook.com/me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleOpenFacebookProfile}
+                      className="group flex min-h-[52px] w-full items-center justify-between gap-3 rounded-t-[3px] border-b border-[#FEB400]/45 bg-[#FEB400]/16 px-3.5 py-2.5 text-left transition-colors duration-[140ms] hover:bg-[#FEB400]/24 active:bg-[#FEB400]/30"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] bg-[#FEB400] text-[#100D09] transition-transform duration-[140ms] group-hover:scale-[1.04]">
+                          <FacebookIcon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[0.9375rem] font-bold leading-tight text-white transition-colors duration-[140ms] group-hover:text-[#FFC94D]">
+                            Open my Facebook profile
+                          </span>
+                          <span className="mt-0.5 block text-[0.78125rem] leading-snug text-[#D9C08A]">
+                            Copy your profile link there, then tap Paste below
+                          </span>
+                        </span>
+                      </span>
+                      <span className="si-label inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-[#FEB400]/70 bg-[#100D09] px-2 py-1 text-[11px] text-[#FEB400] transition-colors duration-[140ms] group-hover:border-[#FEB400] group-hover:bg-[#FEB400] group-hover:text-[#100D09] sm:px-2.5">
+                        <span className="hidden min-[400px]:inline">Open</span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      </span>
+                    </a>
+
                     <div className="flex items-stretch">
                       <input
                         ref={fbInputRef}
@@ -829,18 +859,18 @@ export function BatchRollCall({
                             setFbAssistTip(null);
                           }
                         }}
-                        className="si-input min-w-0 flex-1 !min-h-[44px] !rounded-r-none !py-2"
+                        className="si-input min-w-0 flex-1 !min-h-[46px] !rounded-none !rounded-bl-[3px] !border-0 !bg-transparent !py-2"
                       />
                       <button
                         type="button"
                         onClick={() => void handlePasteFacebookUrl()}
                         title="Paste copied Facebook profile link"
-                        className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-r-[4px] border border-l-0 px-3 text-[0.8125rem] font-semibold transition-colors duration-[140ms] ${
+                        className={`inline-flex min-h-[46px] shrink-0 cursor-pointer items-center gap-1.5 rounded-br-[3px] border-l px-3.5 text-[0.8125rem] font-semibold transition-colors duration-[140ms] ${
                           fbAssistStatus === "pasted"
-                            ? "border-[#7ED99A]/60 bg-[#102317] text-[#7ED99A]"
+                            ? "border-[#7ED99A]/40 bg-[#102317] text-[#7ED99A]"
                             : fbAssistStatus === "waiting"
                               ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
-                              : "border-[var(--si-line-strong)] bg-[#100D09] text-[#FEB400] hover:border-[#FEB400] hover:bg-[#FEB400]/15"
+                              : "border-[var(--si-line)] bg-[#100D09] text-[#FEB400] hover:bg-[#FEB400]/15"
                         }`}
                       >
                         {fbAssistStatus === "pasted" ? (
@@ -871,8 +901,9 @@ export function BatchRollCall({
                 )}
 
                 <p className="si-help text-[0.8125rem]">
-                  Roll &amp; contact stay private and sign you in for requests
-                  and upvotes. Facebook link is for{" "}
+                  Roll &amp; contact stay private and sign you in for song
+                  requests, the Rock Night playlist, and upvotes. Facebook link
+                  is for{" "}
                   <strong className="font-semibold text-white">
                     {facebookGroupName}
                   </strong>{" "}

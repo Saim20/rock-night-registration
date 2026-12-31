@@ -2640,11 +2640,12 @@ export function AdminDashboard({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h2 className="si-h2 text-white">
-                IBA playlist <span className="si-key">submissions</span>
+                Rock Night <span className="si-key">memory playlist</span>
               </h2>
               <p className="si-small mt-1">
-                Copy the approved tracklist for Spotify or YouTube, or hide and
-                remove entries.
+                Songs added by everyone in memory of Rock Night. Copy the
+                approved tracklist for Spotify or YouTube, or hide and remove
+                entries.
               </p>
             </div>
             <button
@@ -2667,7 +2668,7 @@ export function AdminDashboard({
             {playlist.length === 0 ? (
               <div className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-8 text-center">
                 <p className="si-small">
-                  No community playlist tracks submitted yet.
+                  No memory playlist tracks submitted yet.
                 </p>
               </div>
             ) : (

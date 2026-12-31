@@ -498,48 +498,6 @@
   }
 }
 
-@keyframes emberFloatA {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.92;
-  }
-  50% {
-    transform: translate3d(14px, -54vh, 0) scale(0.8);
-    opacity: 0.8;
-  }
-  85% {
-    opacity: 0.5;
-  }
-  100% {
-    transform: translate3d(26px, -110vh, 0) scale(0.35);
-    opacity: 0;
-  }
-}
-
-@keyframes emberFloatB {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.9;
-  }
-  50% {
-    transform: translate3d(-12px, -54vh, 0) scale(0.8);
-    opacity: 0.78;
-  }
-  85% {
-    opacity: 0.48;
-  }
-  100% {
-    transform: translate3d(-24px, -110vh, 0) scale(0.35);
-    opacity: 0;
-  }
-}
-
 .si-hero-rise {
   animation: siHeroRise var(--si-slow) var(--si-ease) both;
 }
@@ -569,10 +527,6 @@
   animation: eqBounce 0.7s ease-in-out infinite;
 }
 
-.ember-particle {
-  will-change: transform, opacity;
-}
-
 .si-no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -580,13 +534,6 @@
 
 .si-no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* Lighter GPU load on mobile viewports while preserving stage atmosphere */
-@media (max-width: 767px) {
-  .ember-particle:nth-child(n + 13) {
-    display: none;
-  }
 }
 
 /* Custom warm dark scrollbars */
@@ -608,17 +555,11 @@
   background: var(--si-amber);
 }
 
-/* Reduced motion: stop animations, keep scattered ambient embers gently glowing */
+/* Reduced motion: stop animations */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
-  }
-
-  .ember-particle {
-    top: var(--ember-static-top, 40%);
-    bottom: auto;
-    opacity: 0.65;
   }
 }

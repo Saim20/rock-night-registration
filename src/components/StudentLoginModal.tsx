@@ -115,7 +115,8 @@ export function StudentLoginModal() {
                 {studentSession.rollNumber} &middot; {studentSession.contact}
               </p>
               <p className="si-small pt-1 text-white/90">
-                Your requests and upvotes stay linked to your registration.
+                Your song requests, playlist pick, and upvotes stay linked to
+                your registration.
               </p>
             </div>
             <div className="space-y-2.5 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-3.5">
@@ -174,7 +175,7 @@ export function StudentLoginModal() {
               </h2>
               <p className="si-small">
                 {loginModalReason ||
-                  "Use the same roll number and phone or email you registered with so your song requests and upvotes stay linked to you."}
+                  "Use the same roll number and phone or email you registered with so your song requests, playlist pick, and upvotes stay linked to you."}
               </p>
             </div>
 

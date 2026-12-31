@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  Disc3,
   ExternalLink,
   MapPin,
   Mic2,
@@ -308,17 +309,16 @@ export function JoinQuest({
       <section className="si-on-amber w-full bg-[#FEB400] py-12 text-[#100D09] sm:py-24">
         <div className="si-container flex flex-col items-center space-y-6 text-center">
           <p className="si-label text-[#100D09]">
-            Live Requests &middot; IBA Student Stage
+            Live Requests &middot; Student Stage
           </p>
           <h2 className="si-h1 max-w-[18ch] text-[#483701]">
             Want someone to sing your pick?
           </h2>
           <p className="si-lead max-w-[54ch] font-semibold text-[#100D09]">
             Put in your request, upvote someone else&apos;s &mdash; or drop
-            something fun, like a bounty. You can also add one track to the
-            official Rock Night 2027 playlist.
+            something fun, like a bounty.
           </p>
-          <div className="flex w-full flex-col justify-center gap-3 pt-2 sm:w-auto sm:flex-row">
+          <div className="flex w-full justify-center pt-2 sm:w-auto">
             <Link
               href="/requests"
               className="si-btn si-btn--dark w-full sm:w-auto"
@@ -326,9 +326,30 @@ export function JoinQuest({
               <Mic2 className="h-4 w-4" />
               <span>Request a Song</span>
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* SEPARATE MEMORY PLAYLIST SECTION — Distinct dark section for the shared Rock Night keepsake playlist */}
+      <section className="w-full py-12 sm:py-24">
+        <div className="si-container flex flex-col items-center space-y-6 text-center">
+          <p className="si-label inline-flex items-center gap-2 text-[#FEB400]">
+            <Disc3 className="h-4 w-4" />
+            <span>Rock Night Playlist &middot; 1 Song From Everyone</span>
+          </p>
+          <h2 className="si-h1 max-w-[18ch] text-white">
+            A playlist in memory of{" "}
+            <span className="si-key">Rock Night</span>
+          </h2>
+          <p className="si-lead max-w-[54ch] text-[#D9C08A]">
+            Just a shared playlist we&apos;re putting together with songs from
+            all of us &mdash; drop your track so everyone leaves a piece of the
+            night to look back on.
+          </p>
+          <div className="flex w-full justify-center pt-2 sm:w-auto">
             <Link
               href="/playlist"
-              className="si-btn si-btn--dark-line w-full sm:w-auto"
+              className="si-btn w-full sm:w-auto"
             >
               <Music className="h-4 w-4" />
               <span>Open Playlist</span>

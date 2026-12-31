@@ -71,20 +71,6 @@ const StageExperienceContext = createContext<StageExperienceContextValue | null>
 
 const DEFAULT_BACKDROP = "/images/hero-stage.jpg";
 
-// Deterministic scattered ember field — negative animation delays place every ember
-// mid-flight across the viewport from frame 0, and pure CSS keyframes avoid WebKit var() bugs.
-const EMBER_PARTICLES = Array.from({ length: 24 }, (_, i) => {
-  const duration = Number((8.5 + ((i * 5) % 8) * 1.1).toFixed(2));
-  const phase = (i * 0.61803398875 + 0.17) % 1;
-  const delay = Number((-(phase * duration)).toFixed(2));
-  const left = Number((3 + ((i * 29 + 11) % 94)).toFixed(1));
-  const staticTop = Number((10 + phase * 76).toFixed(1));
-  const size = i % 4 === 0 ? 8 : i % 3 === 0 ? 6 : 5;
-  const animName = i % 2 === 0 ? "emberFloatA" : "emberFloatB";
-  const bright = i % 2 === 0;
-  return { duration, delay, left, staticTop, size, animName, bright };
-});
-
 function fadeAudioElement(
   el: HTMLAudioElement,
   from: number,
@@ -699,37 +685,6 @@ export function StageExperienceProvider({
               "linear-gradient(180deg, rgba(255,201,77,0.08) 0%, rgba(254,180,0,0.02) 55%, transparent 100%)",
           }}
         />
-      </div>
-
-      {/* Lighters Up Floating Warm Amber Embers (floats gently above page content at z-20, behind Navbar/Player/Modals) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-20 overflow-hidden [contain:strict]"
-      >
-        {EMBER_PARTICLES.map((ember, i) => (
-          <span
-            key={i}
-            className="ember-particle absolute -bottom-5 rounded-full"
-            style={
-              {
-                left: `${ember.left}%`,
-                width: `${ember.size}px`,
-                height: `${ember.size}px`,
-                background: ember.bright
-                  ? "radial-gradient(circle, #FFF0C8 0%, #FEB400 65%, transparent 100%)"
-                  : "radial-gradient(circle, #FFC94D 0%, #D99A00 65%, transparent 100%)",
-                boxShadow: "0 0 14px 3px rgba(254, 180, 0, 0.72)",
-                animationName: ember.animName,
-                animationDuration: `${ember.duration}s`,
-                animationDelay: `${ember.delay}s`,
-                animationTimingFunction: "linear",
-                animationIterationCount: "infinite",
-                animationFillMode: "both",
-                "--ember-static-top": `${ember.staticTop}%`,
-              } as React.CSSProperties
-            }
-          />
-        ))}
       </div>
 
       <div className="relative flex min-h-dvh flex-col">

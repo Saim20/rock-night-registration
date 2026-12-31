@@ -28,7 +28,7 @@ const anekBangla = Anek_Bangla({
 export const metadata: Metadata = {
   title: "Sense it Presents Rock Night 2027 — IBA, University of Dhaka",
   description:
-    "Check in with your IBA batch for Rock Night 2027, explore the performing bands, vote on IBA student stage song requests, and shape the playlist.",
+    "Check in with your IBA batch for Rock Night 2027, explore the performing bands, vote on IBA student stage song requests, and add a song to our Rock Night memory playlist.",
 };
 
 export const viewport: Viewport = {
