@@ -1,24 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   Disc3,
   ExternalLink,
   Flame,
+  Mic2,
   Plus,
   Send,
   UserCheck,
+  Users,
   X,
 } from "lucide-react";
 import type { PlaylistSubmission } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/client";
 import {
-  isValidContact,
-  normalizeContact,
-  parseRollNumber,
+  addNumberToLocalStore,
+  parseStoredNumberSet,
+  readLocalStoreValue,
+  removeNumberFromLocalStore,
+  subscribeLocalStore,
+  writeLocalStoreValue,
 } from "@/lib/utils";
 import { rockSynth } from "@/lib/audio/rockSynth";
 import { useStageExperience } from "@/components/StageExperienceProvider";
@@ -28,14 +34,10 @@ type Props = {
 };
 
 export function PlaylistWall({ initialItems }: Props) {
-  const { studentSession, loginWithCredentials, openLoginModal } =
-    useStageExperience();
+  const { studentSession, openLoginModal } = useStageExperience();
   const [items, setItems] = useState<PlaylistSubmission[]>(initialItems);
-  const [upvotedIds, setUpvotedIds] = useState<Set<number>>(new Set());
   const [showForm, setShowForm] = useState(false);
 
-  const [rollInput, setRollInput] = useState("");
-  const [contactInput, setContactInput] = useState("");
   const [songTitle, setSongTitle] = useState("");
   const [artistName, setArtistName] = useState("");
   const [songLink, setSongLink] = useState("");
@@ -47,6 +49,51 @@ export function PlaylistWall({ initialItems }: Props) {
     text: string;
     needsJoin?: boolean;
   } | null>(null);
+
+  const sessionKeySuffix = studentSession
+    ? String(
+        studentSession.registrationId ??
+          `${studentSession.rollNumber}_${studentSession.contact}`
+      )
+    : null;
+
+  const upvoteStoreKey = sessionKeySuffix
+    ? `rn2027_pl_upvotes_${sessionKeySuffix}`
+    : null;
+
+  const submittedStoreKey = sessionKeySuffix
+    ? `rn2027_pl_submitted_${sessionKeySuffix}`
+    : null;
+
+  const rawStoredUpvotes = useSyncExternalStore(
+    subscribeLocalStore,
+    () => readLocalStoreValue(upvoteStoreKey),
+    () => ""
+  );
+
+  const storedSubmittedTitle = useSyncExternalStore(
+    subscribeLocalStore,
+    () => readLocalStoreValue(submittedStoreKey),
+    () => ""
+  );
+
+  const upvotedIds = useMemo(
+    () => parseStoredNumberSet(rawStoredUpvotes),
+    [rawStoredUpvotes]
+  );
+
+  // Detect upfront if this registered attendee has already added their 1 song
+  const existingUserItem = useMemo(() => {
+    if (!studentSession?.registrationId) return null;
+    return (
+      items.find((i) => i.registration_id === studentSession.registrationId) ??
+      null
+    );
+  }, [items, studentSession]);
+
+  const alreadySubmittedSongTitle =
+    existingUserItem?.song_title || storedSubmittedTitle || null;
+  const hasAlreadySubmitted = Boolean(alreadySubmittedSongTitle);
 
   async function refreshPlaylist() {
     const supabase = createClient();
@@ -64,27 +111,14 @@ export function PlaylistWall({ initialItems }: Props) {
     e.preventDefault();
     setFeedback(null);
 
-    const effectiveRoll =
-      studentSession?.rollNumber ?? parseRollNumber(rollInput);
-    const rawContact = (studentSession?.contact || contactInput).trim();
-    const effectiveContact = normalizeContact(rawContact);
+    if (!studentSession) {
+      openLoginModal(
+        "Count yourself in on the guest list to add your 1 song to the Rock Night playlist — or confirm your roll & contact if you already registered.",
+        "prompt"
+      );
+      return;
+    }
 
-    if (!effectiveRoll) {
-      setFeedback({
-        type: "err",
-        text: "Enter the numeric roll number you used on the Roll Call page (e.g. 15 or 112).",
-        needsJoin: true,
-      });
-      return;
-    }
-    if (!isValidContact(effectiveContact)) {
-      setFeedback({
-        type: "err",
-        text: "Enter the registered email or mobile number you used on the Roll Call page.",
-        needsJoin: true,
-      });
-      return;
-    }
     if (!songTitle.trim() || !artistName.trim()) {
       setFeedback({
         type: "err",
@@ -107,8 +141,8 @@ export function PlaylistWall({ initialItems }: Props) {
       // DB BEFORE INSERT trigger resolves registration_id, name, batch, and submitter_key
       // from (submitter_roll_lookup, submitter_contact_lookup) and wipes both lookup fields.
       const { error } = await supabase.from("playlist_submissions").insert({
-        submitter_roll_lookup: effectiveRoll,
-        submitter_contact_lookup: effectiveContact,
+        submitter_roll_lookup: studentSession.rollNumber,
+        submitter_contact_lookup: studentSession.contact,
         song_title: songTitle.trim(),
         artist_name: artistName.trim(),
         song_link: songLink.trim() || null,
@@ -117,6 +151,10 @@ export function PlaylistWall({ initialItems }: Props) {
 
       if (error) {
         if (error.code === "23505") {
+          if (submittedStoreKey) {
+            writeLocalStoreValue(submittedStoreKey, "1");
+          }
+          setShowForm(false);
           setFeedback({
             type: "err",
             text: "You already added your 1 song to the Rock Night playlist.",
@@ -124,7 +162,7 @@ export function PlaylistWall({ initialItems }: Props) {
         } else if (error.message?.includes("NOT_REGISTERED")) {
           setFeedback({
             type: "err",
-            text: "We couldn't match this roll number with that phone or email on the guest list. Check in on the Roll Call page first.",
+            text: "Could not verify your registration on the guest list. Please check in on the Register page.",
             needsJoin: true,
           });
         } else {
@@ -137,8 +175,8 @@ export function PlaylistWall({ initialItems }: Props) {
         return;
       }
 
-      if (!studentSession) {
-        await loginWithCredentials(effectiveRoll, effectiveContact);
+      if (submittedStoreKey) {
+        writeLocalStoreValue(submittedStoreKey, songTitle.trim());
       }
 
       rockSynth.strumChord(57, 22);
@@ -150,8 +188,6 @@ export function PlaylistWall({ initialItems }: Props) {
       setArtistName("");
       setSongLink("");
       setShoutout("");
-      setRollInput("");
-      setContactInput("");
       setShowForm(false);
       await refreshPlaylist();
     } finally {
@@ -162,15 +198,16 @@ export function PlaylistWall({ initialItems }: Props) {
   async function handleUpvote(submissionId: number) {
     if (upvotedIds.has(submissionId)) return;
 
-    if (!studentSession) {
+    if (!studentSession || !upvoteStoreKey) {
       openLoginModal(
-        "Sign in with your registered roll number and phone or email to upvote playlist tracks."
+        "Count yourself in on the guest list to upvote playlist tracks — or confirm your roll & contact if you already registered.",
+        "prompt"
       );
       return;
     }
 
     setFeedback(null);
-    setUpvotedIds((prev) => new Set(prev).add(submissionId));
+    addNumberToLocalStore(upvoteStoreKey, submissionId);
     setItems((prev) =>
       prev.map((item) =>
         item.id === submissionId ? { ...item, upvotes: item.upvotes + 1 } : item
@@ -186,7 +223,7 @@ export function PlaylistWall({ initialItems }: Props) {
 
     if (error) {
       if (error.code === "23505") {
-        // Already upvoted previously — revert optimistic +1 while keeping voted state
+        // Already upvoted on another device — sync count while keeping voted state stored locally
         await refreshPlaylist();
         setFeedback({
           type: "ok",
@@ -195,16 +232,12 @@ export function PlaylistWall({ initialItems }: Props) {
         return;
       }
 
-      setUpvotedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(submissionId);
-        return next;
-      });
+      removeNumberFromLocalStore(upvoteStoreKey, submissionId);
       await refreshPlaylist();
       setFeedback({
         type: "err",
         text: error.message?.includes("NOT_REGISTERED")
-          ? "Please sign in with your registered roll number and phone or email to upvote."
+          ? "Please register on the Register page first to upvote."
           : "Could not save your upvote right now. Try again.",
         needsJoin: error.message?.includes("NOT_REGISTERED"),
       });
@@ -218,31 +251,58 @@ export function PlaylistWall({ initialItems }: Props) {
         <div className="space-y-3">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Disc3 className="h-4 w-4" />
-            <span>In Memory of Rock Night &middot; 1 Song Per Person</span>
+            <span>Shared Keepsake Soundtrack &middot; 1 Song Per Person</span>
           </span>
           <h1 className="si-h1 text-white">
             Rock Night <span className="si-key">playlist</span>
           </h1>
           <p className="si-lead max-w-[56ch] text-[#D9C08A]">
-            Just a playlist we&apos;re making together in memory of Rock Night,
-            built with one song from everyone &mdash; a shared soundtrack to
-            look back on.
+            A collaborative playlist we&apos;re putting together in memory of
+            Rock Night — drop your one favorite track so everyone leaves a piece
+            of the night to look back on.
           </p>
+          <Link
+            href="/requests"
+            className="inline-flex min-h-[40px] items-center gap-1.5 text-[0.875rem] font-semibold text-[#D9C08A] transition-colors duration-[140ms] hover:text-[#FEB400]"
+          >
+            <Mic2 className="h-4 w-4 shrink-0 text-[#FEB400]" />
+            <span>
+              Want someone to sing a song live on stage?{" "}
+              <span className="underline decoration-[#FEB400]/70 underline-offset-4">
+                Go to Live Requests
+              </span>
+            </span>
+          </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setFeedback(null);
-            setShowForm((s) => !s);
-          }}
-          className={`w-full shrink-0 sm:w-auto ${
-            showForm ? "si-btn si-btn--line" : "si-btn"
-          }`}
-        >
-          {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          <span>{showForm ? "Close Form" : "Add My Song"}</span>
-        </button>
+        {hasAlreadySubmitted ? (
+          <div className="si-success-box inline-flex w-full shrink-0 items-center justify-center gap-2 sm:w-auto">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7ED99A]" />
+            <span className="font-semibold">
+              {alreadySubmittedSongTitle && alreadySubmittedSongTitle !== "1"
+                ? `Added: ${alreadySubmittedSongTitle}`
+                : "Your 1 song is added"}
+            </span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setFeedback(null);
+              setShowForm((s) => !s);
+            }}
+            className={`w-full shrink-0 sm:w-auto ${
+              showForm ? "si-btn si-btn--line" : "si-btn"
+            }`}
+          >
+            {showForm ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <Plus className="h-4 w-4" />
+            )}
+            <span>{showForm ? "Close" : "Add My Song"}</span>
+          </button>
+        )}
       </header>
 
       {feedback && (
@@ -283,24 +343,57 @@ export function PlaylistWall({ initialItems }: Props) {
         </div>
       )}
 
-      {/* Submission Form — visible labels above every input, linked to registration */}
-      {showForm && (
-        <form
-          onSubmit={handleAddSong}
-          noValidate
-          className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8"
-        >
-          <div className="space-y-2">
+      {/* Upfront Registration Gate (prevents wasted typing) OR Submission Form */}
+      {showForm &&
+        !hasAlreadySubmitted &&
+        (!studentSession ? (
+          <div className="space-y-4 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-5 [box-shadow:var(--si-glow)] sm:p-8">
+            <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
+              <Users className="h-4 w-4" />
+              <span>Guest List Required</span>
+            </span>
             <h2 className="si-h2 text-white">
-              Your 1 song for the{" "}
-              <span className="si-key">Rock Night playlist</span>
+              Count yourself <span className="si-key">in first</span>
             </h2>
-            {studentSession ? (
+            <p className="si-body max-w-[54ch] text-[#D9C08A]">
+              Only registered IBA attendees can add their 1 song to the memory
+              playlist (and upvote). Takes 15 seconds — no password needed.
+            </p>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+              <Link href="/roll-call" className="si-btn w-full sm:w-auto">
+                <span>Count Me In</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  openLoginModal(
+                    "Enter the class roll number and phone or email you used when registering.",
+                    "confirm"
+                  )
+                }
+                className="si-btn si-btn--line w-full sm:w-auto"
+              >
+                <span>Already registered? Confirm roll &amp; contact</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleAddSong}
+            noValidate
+            className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8"
+          >
+            <div className="space-y-2">
+              <h2 className="si-h2 text-white">
+                Your 1 song for the{" "}
+                <span className="si-key">Rock Night playlist</span>
+              </h2>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-4 py-3 text-[0.9375rem]">
                 <span className="inline-flex items-center gap-2 text-[#D9C08A]">
                   <UserCheck className="h-4 w-4 shrink-0 text-[#7ED99A]" />
                   <span>
-                    Submitting as{" "}
+                    Adding as{" "}
                     <strong className="font-semibold text-white">
                       {studentSession.fullName}
                     </strong>{" "}
@@ -313,142 +406,85 @@ export function PlaylistWall({ initialItems }: Props) {
                   onClick={() => openLoginModal()}
                   className="si-link inline-flex min-h-[44px] items-center text-[0.875rem] font-semibold"
                 >
-                  Switch account
+                  Not you? Change person
                 </button>
               </div>
-            ) : (
-              <p className="si-small">
-                Open to registered attendees. Enter the roll number and phone or
-                email you used on the{" "}
-                <Link href="/roll-call" className="si-link font-semibold">
-                  Roll Call page
-                </Link>
-                , and we&apos;ll attach your name and batch automatically.
-              </p>
-            )}
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            {!studentSession && (
-              <>
-                <div className="si-field">
-                  <label htmlFor="pl-roll">Registered roll number</label>
-                  <input
-                    id="pl-roll"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={5}
-                    required
-                    placeholder="e.g. 15 or 112"
-                    value={rollInput}
-                    onChange={(e) =>
-                      setRollInput(e.target.value.replace(/\D/g, ""))
-                    }
-                    className="si-input"
-                  />
-                  <span className="si-help">
-                    Numeric roll number only. Never shown publicly.
-                  </span>
-                </div>
-
-                <div className="si-field">
-                  <label htmlFor="pl-contact">
-                    Registered mobile number or email
-                  </label>
-                  <input
-                    id="pl-contact"
-                    type="text"
-                    required
-                    autoComplete="tel"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder="017XXXXXXXX or anika@mail.com"
-                    value={contactInput}
-                    onChange={(e) => setContactInput(e.target.value)}
-                    className="si-input"
-                  />
-                  <span className="si-help">
-                    Paired with your roll number to lock your 1-song slot.
-                  </span>
-                </div>
-              </>
-            )}
-
-            <div className="si-field">
-              <label htmlFor="pl-song-title">Song title</label>
-              <input
-                id="pl-song-title"
-                type="text"
-                required
-                placeholder="Oniket Prantor"
-                value={songTitle}
-                onChange={(e) => setSongTitle(e.target.value)}
-                className="si-input"
-              />
             </div>
 
-            <div className="si-field">
-              <label htmlFor="pl-artist">Artist or band</label>
-              <input
-                id="pl-artist"
-                type="text"
-                required
-                placeholder="Artcell"
-                value={artistName}
-                onChange={(e) => setArtistName(e.target.value)}
-                className="si-input"
-              />
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="si-field">
+                <label htmlFor="pl-song-title">Song title</label>
+                <input
+                  id="pl-song-title"
+                  type="text"
+                  required
+                  placeholder="Oniket Prantor"
+                  value={songTitle}
+                  onChange={(e) => setSongTitle(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field">
+                <label htmlFor="pl-artist">Artist or band</label>
+                <input
+                  id="pl-artist"
+                  type="text"
+                  required
+                  placeholder="Artcell"
+                  value={artistName}
+                  onChange={(e) => setArtistName(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field sm:col-span-2">
+                <label htmlFor="pl-link">
+                  Spotify or YouTube link (optional)
+                </label>
+                <input
+                  id="pl-link"
+                  type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="https://open.spotify.com/track/..."
+                  value={songLink}
+                  onChange={(e) => setSongLink(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field sm:col-span-2">
+                <label htmlFor="pl-shoutout">
+                  Note or memory to leave with your song (optional)
+                </label>
+                <input
+                  id="pl-shoutout"
+                  type="text"
+                  maxLength={180}
+                  placeholder="The song that'll always remind me of IBA"
+                  value={shoutout}
+                  onChange={(e) => setShoutout(e.target.value)}
+                  className="si-input"
+                />
+              </div>
             </div>
 
-            <div className="si-field sm:col-span-2">
-              <label htmlFor="pl-link">
-                Spotify or YouTube link (optional)
-              </label>
-              <input
-                id="pl-link"
-                type="url"
-                inputMode="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="https://open.spotify.com/track/..."
-                value={songLink}
-                onChange={(e) => setSongLink(e.target.value)}
-                className="si-input"
-              />
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={submitting}
+                aria-busy={submitting}
+                className="si-btn w-full sm:w-auto sm:min-w-[180px]"
+              >
+                <Send className="h-4 w-4" />
+                <span>{submitting ? "Adding" : "Add to Playlist"}</span>
+              </button>
             </div>
-
-            <div className="si-field sm:col-span-2">
-              <label htmlFor="pl-shoutout">
-                Note or memory to leave with your song (optional)
-              </label>
-              <input
-                id="pl-shoutout"
-                type="text"
-                maxLength={180}
-                placeholder="The song that'll always remind me of IBA & BBA 33"
-                value={shoutout}
-                onChange={(e) => setShoutout(e.target.value)}
-                className="si-input"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={submitting}
-              aria-busy={submitting}
-              className="si-btn w-full sm:w-auto sm:min-w-[180px]"
-            >
-              <Send className="h-4 w-4" />
-              <span>{submitting ? "Adding" : "Add to Playlist"}</span>
-            </button>
-          </div>
-        </form>
-      )}
+          </form>
+        ))}
 
       {/* Track Cards Grid */}
       <div className="grid gap-5 md:grid-cols-2">

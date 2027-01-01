@@ -12,7 +12,7 @@ const FOOTER_LINKS = [
   { href: "/bands", label: "Bands" },
   { href: "/requests", label: "Live Requests" },
   { href: "/playlist", label: "Playlist" },
-  { href: "/roll-call", label: "Roll Call" },
+  { href: "/roll-call", label: "Register" },
   { href: "/amp", label: "Stage Amp" },
 ];
 

@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardPaste,
   ExternalLink,
+  GraduationCap,
   Lock,
   MapPin,
   Mic2,
@@ -24,11 +28,12 @@ import type {
   RecentCheckin,
 } from "@/lib/supabase/database.types";
 import {
-  IBA_SUGGESTED_BATCHES,
-  extractBatchDigits,
+  IBA_ALUMNI_BATCHES,
+  IBA_CURRENT_BATCHES,
   formatRelativeTime,
   getVenueDirectionsUrl,
   getVenueMapUrl,
+  isAlumniBatch,
   isValidContact,
   isValidFacebookUrl,
   normalizeBatchNumber,
@@ -56,8 +61,57 @@ type ConfirmedGuest = {
   firstName: string;
   batchNumber: string;
   rollNumber: number;
+  bringingPlusOne: boolean | null;
   isFriend: boolean;
+  wasUpdate?: boolean;
 };
+
+type RegistrationDraft = {
+  fullName?: string;
+  batchNumber?: string;
+  rollNumber?: string;
+  contact?: string;
+  facebookUrl?: string;
+  bringingPlusOne?: boolean | null;
+};
+
+const DRAFT_STORAGE_KEY = "rn2027_reg_draft";
+const DRAFT_EVENT = "rn2027-reg-draft-change";
+
+function subscribeDraft(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(DRAFT_EVENT, callback);
+  return () => window.removeEventListener(DRAFT_EVENT, callback);
+}
+
+function getDraftSnapshot(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeDraft(draft: RegistrationDraft) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    window.dispatchEvent(new Event(DRAFT_EVENT));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearDraft() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    window.dispatchEvent(new Event(DRAFT_EVENT));
+  } catch {
+    // ignore
+  }
+}
 
 export function BatchRollCall({
   initialRollcall,
@@ -68,7 +122,7 @@ export function BatchRollCall({
   venueMapUrl,
   initialUpdateMode = false,
 }: Props) {
-  const { studentSession, loginWithCredentials, openLoginModal } =
+  const { studentSession, sessionHydrated, loginWithCredentials } =
     useStageExperience();
 
   const locationUrl = getVenueMapUrl(venue, venueMapUrl);
@@ -87,13 +141,45 @@ export function BatchRollCall({
     null
   );
 
-  // Nullable drafts let `/roll-call?update=1` derive defaults from `studentSession`
-  // once it hydrates without calling setState inside an effect.
+  // If someone visits /roll-call?update=1 while not checked in, fall back cleanly to new registration
+  const effectiveFormMode: FormMode =
+    formMode === "update" && sessionHydrated && !studentSession
+      ? "auto"
+      : formMode;
+
+  const isUpdateForm = effectiveFormMode === "update" && Boolean(studentSession);
+  const isFriendForm = effectiveFormMode === "friend";
+  const isNewSelfForm = !isUpdateForm && !isFriendForm;
+
+  // Persist unsaved registration fields in sessionStorage so returning from Facebook in-app browser never wipes progress
+  const rawDraft = useSyncExternalStore(
+    subscribeDraft,
+    getDraftSnapshot,
+    () => ""
+  );
+  const savedDraft = useMemo<RegistrationDraft>(() => {
+    if (!rawDraft) return {};
+    try {
+      const parsed = JSON.parse(rawDraft) as RegistrationDraft;
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }, [rawDraft]);
+
+  // Nullable local edits let update mode derive defaults from studentSession
+  // and new registration mode derive defaults from sessionStorage draft cleanly.
   const [fullName, setFullName] = useState<string | null>(null);
   const [batchNumber, setBatchNumber] = useState<string | null>(null);
   const [rollNumber, setRollNumber] = useState<string | null>(null);
   const [contact, setContact] = useState<string | null>(null);
-  const [facebookUrl, setFacebookUrl] = useState("");
+  const [facebookUrl, setFacebookUrl] = useState<string | null>(null);
+  const [bringingPlusOne, setBringingPlusOne] = useState<
+    boolean | null | undefined
+  >(undefined);
+
+  const [alumniOpen, setAlumniOpen] = useState(false);
+  const [rollStripHint, setRollStripHint] = useState(false);
   const [fbAssistStatus, setFbAssistStatus] = useState<
     "idle" | "waiting" | "pasted" | "err"
   >("idle");
@@ -103,7 +189,67 @@ export function BatchRollCall({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // When returning from the Facebook app after tapping "Open FB app",
+  const displayedName =
+    fullName ??
+    (isUpdateForm
+      ? (studentSession?.fullName ?? "")
+      : isNewSelfForm
+        ? (savedDraft.fullName ?? "")
+        : "");
+
+  const displayedBatch =
+    batchNumber ??
+    (isUpdateForm
+      ? (studentSession?.batchNumber ?? "")
+      : isNewSelfForm
+        ? (savedDraft.batchNumber ?? "")
+        : "");
+
+  const displayedRoll =
+    rollNumber ??
+    (isUpdateForm && studentSession?.rollNumber
+      ? String(studentSession.rollNumber)
+      : isNewSelfForm
+        ? (savedDraft.rollNumber ?? "")
+        : "");
+
+  const displayedContact =
+    contact ??
+    (isUpdateForm
+      ? (studentSession?.contact ?? "")
+      : isNewSelfForm
+        ? (savedDraft.contact ?? "")
+        : "");
+
+  const displayedFacebook =
+    facebookUrl ?? (isNewSelfForm ? (savedDraft.facebookUrl ?? "") : "");
+
+  const displayedPlusOne: boolean | null =
+    bringingPlusOne !== undefined
+      ? bringingPlusOne
+      : isUpdateForm
+        ? (studentSession?.bringingPlusOne ?? null)
+        : isNewSelfForm
+          ? (savedDraft.bringingPlusOne ?? null)
+          : null;
+
+  const normalizedSelectedBatch = normalizeBatchNumber(displayedBatch);
+  const selectedIsAlumni = isAlumniBatch(normalizedSelectedBatch);
+
+  function saveDraftPatch(patch: Partial<RegistrationDraft>) {
+    if (!isNewSelfForm) return;
+    writeDraft({
+      fullName: displayedName,
+      batchNumber: displayedBatch,
+      rollNumber: displayedRoll,
+      contact: displayedContact,
+      facebookUrl: displayedFacebook,
+      bringingPlusOne: displayedPlusOne,
+      ...patch,
+    });
+  }
+
+  // When returning from the Facebook app after tapping "Open my Facebook profile",
   // silently auto-fill ONLY if clipboard-read permission is already granted.
   useEffect(() => {
     if (fbAssistStatus !== "waiting") return;
@@ -142,6 +288,8 @@ export function BatchRollCall({
   function handleOpenFacebookProfile(e: React.MouseEvent<HTMLAnchorElement>) {
     setErrorMsg(null);
     setFbAssistStatus("waiting");
+    // Ensure current progress is safely written before leaving to Facebook app
+    saveDraftPatch({});
 
     const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
     const isAndroid = /Android/i.test(ua);
@@ -158,15 +306,11 @@ export function BatchRollCall({
       );
 
       if (isAndroid) {
-        // Launches native Facebook app directly to the logged-in user's profile,
-        // with automatic fallback to mobile web if the app isn't installed.
         window.location.href =
           "intent://profile#Intent;scheme=fb;package=com.facebook.katana;S.browser_fallback_url=https%3A%2F%2Fm.facebook.com%2Fprofile.php;end";
         return;
       }
 
-      // iOS: launch native Facebook app to user's own profile via fb://profile;
-      // only fall back to mobile web if the browser stays active and visible.
       let leftBrowser = false;
       const markLeft = () => {
         leftBrowser = true;
@@ -187,7 +331,6 @@ export function BatchRollCall({
       return;
     }
 
-    // Desktop browser: normal <a href="https://www.facebook.com/me" target="_blank"> resolves cleanly to own profile.
     setFbAssistTip(
       "Copy your profile URL from Facebook, then come back and click Paste."
     );
@@ -212,6 +355,7 @@ export function BatchRollCall({
       const normalized = normalizeFacebookUrl(text);
       if (isValidFacebookUrl(normalized)) {
         setFacebookUrl(normalized);
+        saveDraftPatch({ facebookUrl: normalized });
         setFbAssistStatus("pasted");
         setFbAssistTip("Facebook profile link pasted.");
       } else if (!text.trim()) {
@@ -234,56 +378,61 @@ export function BatchRollCall({
     }
   }
 
-  const displayedName =
-    fullName ?? (formMode === "update" ? (studentSession?.fullName ?? "") : "");
-  const displayedBatchDigits =
-    batchNumber ??
-    (formMode === "update"
-      ? extractBatchDigits(studentSession?.batchNumber ?? "33")
-      : "33");
-  const displayedRoll =
-    rollNumber ??
-    (formMode === "update" && studentSession?.rollNumber
-      ? String(studentSession.rollNumber)
-      : "");
-  const displayedContact =
-    contact ?? (formMode === "update" ? (studentSession?.contact ?? "") : "");
-
   const totalGoing = rollcall.reduce((acc, r) => acc + r.attendee_count, 0);
 
-  // Unranked: sort naturally by batch label (BBA 31, BBA 32, BBA 33...)
+  // Sort naturally by batch label (BBA 1, ..., BBA 31, BBA 32, BBA 33...)
   const sortedBatches = [...rollcall].sort((a, b) =>
     a.batch_number.localeCompare(b.batch_number, undefined, { numeric: true })
   );
 
   const showingConfirmation =
-    formMode === "confirmed" ||
-    (formMode === "auto" && Boolean(studentSession));
+    effectiveFormMode === "confirmed" ||
+    (effectiveFormMode === "auto" && Boolean(studentSession));
 
   function openUpdateForm() {
     setErrorMsg(null);
+    setRollStripHint(false);
+    setAlumniOpen(false);
     setFbAssistStatus("idle");
     setFbAssistTip(null);
     setFullName(studentSession?.fullName ?? "");
-    setBatchNumber(extractBatchDigits(studentSession?.batchNumber ?? "33"));
+    setBatchNumber(studentSession?.batchNumber ?? "");
     setRollNumber(
       studentSession?.rollNumber ? String(studentSession.rollNumber) : ""
     );
     setContact(studentSession?.contact ?? "");
     setFacebookUrl("");
+    setBringingPlusOne(studentSession?.bringingPlusOne ?? null);
     setFormMode("update");
   }
 
   function openFriendForm() {
     setErrorMsg(null);
+    setRollStripHint(false);
+    setAlumniOpen(false);
     setFbAssistStatus("idle");
     setFbAssistTip(null);
     setFullName("");
-    setBatchNumber("33");
+    setBatchNumber("");
     setRollNumber("");
     setContact("");
     setFacebookUrl("");
+    setBringingPlusOne(null);
     setFormMode("friend");
+  }
+
+  function handleSelectCurrentBatch(batch: string) {
+    setBatchNumber(batch);
+    setAlumniOpen(false);
+    saveDraftPatch({ batchNumber: batch });
+    if (errorMsg) setErrorMsg(null);
+  }
+
+  function handleSelectAlumniBatch(batch: string) {
+    setBatchNumber(batch);
+    setAlumniOpen(false);
+    saveDraftPatch({ batchNumber: batch });
+    if (errorMsg) setErrorMsg(null);
   }
 
   async function refreshAttendanceStats() {
@@ -308,10 +457,11 @@ export function BatchRollCall({
     setErrorMsg(null);
 
     const cleanedName = displayedName.trim();
-    const cleanedBatch = normalizeBatchNumber(displayedBatchDigits);
+    const cleanedBatch = normalizeBatchNumber(displayedBatch);
     const parsedRoll = parseRollNumber(displayedRoll);
     const cleanedContact = normalizeContact(displayedContact);
-    const cleanedFb = normalizeFacebookUrl(facebookUrl);
+    const rawFb = displayedFacebook.trim();
+    const cleanedFb = rawFb ? normalizeFacebookUrl(rawFb) : "";
 
     if (cleanedName.length < 2) {
       setErrorMsg(
@@ -321,12 +471,14 @@ export function BatchRollCall({
     }
     if (!cleanedBatch) {
       setErrorMsg(
-        "Pick an IBA batch button or type a valid BBA batch number (e.g. 30, 31, 33)."
+        "Select your IBA BBA batch (choose a current batch or tap Alumni for BBA 1–30)."
       );
       return;
     }
     if (!parsedRoll) {
-      setErrorMsg("Enter your numeric roll number (e.g. 1, 15, 112).");
+      setErrorMsg(
+        "Enter your numeric class roll number (e.g. 15 or 112 — numbers only)."
+      );
       return;
     }
     if (!isValidContact(cleanedContact)) {
@@ -335,7 +487,17 @@ export function BatchRollCall({
       );
       return;
     }
-    if (!isValidFacebookUrl(cleanedFb)) {
+
+    // In Update mode, leaving Facebook URL blank preserves their saved profile link.
+    // For new registrations & registering a friend, a valid Facebook link is required.
+    if (isUpdateForm) {
+      if (cleanedFb && !isValidFacebookUrl(cleanedFb)) {
+        setErrorMsg(
+          "Paste a valid Facebook profile link, or leave it blank to keep your current one."
+        );
+        return;
+      }
+    } else if (!isValidFacebookUrl(cleanedFb)) {
       setErrorMsg(
         "Paste a valid Facebook profile link, such as https://facebook.com/yourname."
       );
@@ -345,29 +507,43 @@ export function BatchRollCall({
     setSubmitting(true);
     try {
       const supabase = createClient();
-      // Anon insert only — DB trigger upserts by contact and rejects duplicate (batch, roll) owned by another contact
       const { error } = await supabase.from("registrations").insert({
         full_name: cleanedName,
         contact: cleanedContact,
         batch_number: cleanedBatch,
         roll_number: parsedRoll,
         facebook_url: cleanedFb,
+        bringing_plus_one: displayedPlusOne,
+        previous_roll_lookup:
+          isUpdateForm && studentSession ? studentSession.rollNumber : null,
+        previous_contact_lookup:
+          isUpdateForm && studentSession ? studentSession.contact : null,
       });
 
       if (error) {
-        if (
+        if (error.message?.includes("CONTACT_TAKEN")) {
+          setErrorMsg(
+            "That phone number or email is already used by another registration."
+          );
+        } else if (
           error.message?.includes("ROLL_TAKEN") ||
           error.code === "23505"
         ) {
           setErrorMsg(
-            `${cleanedBatch} Roll ${parsedRoll} is already registered. If that is you, use the same phone or email you registered with to update your details.`
+            `${cleanedBatch} Roll ${parsedRoll} is already registered. If that is you, use the same phone or email you originally registered with.`
+          );
+        } else if (error.message?.includes("NOT_REGISTERED")) {
+          setErrorMsg(
+            "Could not verify your previous check-in details. Please register again."
+          );
+        } else if (error.message?.includes("INVALID_FACEBOOK_URL")) {
+          setErrorMsg(
+            "Paste a valid Facebook profile link, such as https://facebook.com/yourname."
           );
         } else if (error.message?.includes("INVALID_BATCH")) {
-          setErrorMsg(
-            "Batch number must be a single positive number (e.g. 30, 31, 33)."
-          );
+          setErrorMsg("Select a valid IBA BBA batch.");
         } else if (error.message?.includes("INVALID_ROLL")) {
-          setErrorMsg("Roll number must be a positive number (e.g. 1, 15, 112).");
+          setErrorMsg("Roll number must be a positive number (e.g. 15, 112).");
         } else {
           setErrorMsg(
             "Could not save right now. Check your details and Facebook profile link, then try again."
@@ -379,11 +555,12 @@ export function BatchRollCall({
 
       await refreshAttendanceStats();
 
-      // Keep student signed in across Live Requests, Playlist, and Upvotes
+      // Keep student checked in across Live Requests, Playlist, and Upvotes
       // (preserve existing session when registering a friend)
-      const registeringFriend = formMode === "friend" && Boolean(studentSession);
+      const registeringFriend = isFriendForm && Boolean(studentSession);
       if (!registeringFriend) {
         await loginWithCredentials(parsedRoll, cleanedContact);
+        clearDraft();
       }
 
       rockSynth.strumChord(52, 24);
@@ -391,7 +568,9 @@ export function BatchRollCall({
         firstName: cleanedName.split(" ")[0],
         batchNumber: cleanedBatch,
         rollNumber: parsedRoll,
+        bringingPlusOne: displayedPlusOne,
         isFriend: registeringFriend,
+        wasUpdate: isUpdateForm,
       });
       setFormMode("confirmed");
     } catch {
@@ -409,6 +588,10 @@ export function BatchRollCall({
     lastConfirmed?.batchNumber ?? studentSession?.batchNumber ?? "IBA";
   const confirmedRoll =
     lastConfirmed?.rollNumber ?? studentSession?.rollNumber ?? null;
+  const confirmedPlusOne =
+    lastConfirmed !== null
+      ? lastConfirmed.bringingPlusOne
+      : (studentSession?.bringingPlusOne ?? null);
 
   return (
     <div className="si-container space-y-5 py-6 pb-12 sm:space-y-6 sm:py-10 sm:pb-16">
@@ -417,14 +600,14 @@ export function BatchRollCall({
         <div className="space-y-1.5">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Users className="h-4 w-4" />
-            <span>IBA Roll Call &amp; Check-In</span>
+            <span>Register &amp; IBA Roll Call</span>
           </span>
           <h1 className="si-h1 text-white">
             Count yourself <span className="si-key">in</span>
           </h1>
           <p className="si-lead max-w-[54ch] text-[#D9C08A]">
-            Lock your spot with your IBA batch and see who is coming to Rock
-            Night 2027.
+            Register with your IBA BBA batch — current students and alumni — and
+            see who is coming to Rock Night 2027.
           </p>
         </div>
 
@@ -447,142 +630,195 @@ export function BatchRollCall({
         {/* LEFT COLUMN: REGISTRATION FORM OR CONFIRMED PASS */}
         <section className="lg:col-span-7">
           {showingConfirmation ? (
-            <div className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8">
-              <div className="si-success-box flex items-center gap-2.5">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-[#7ED99A]" />
-                <span>
-                  <strong className="font-bold text-[#7ED99A]">
-                    {lastConfirmed?.isFriend
-                      ? "Friend added."
-                      : "You are in."}
-                  </strong>{" "}
-                  {confirmedBatch}
-                  {confirmedRoll ? ` (Roll ${confirmedRoll})` : ""} is
-                  officially on the Rock Night guest list.
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                <h2 className="si-h1 text-white">
-                  See you there,{" "}
-                  <span className="si-key">{confirmedFirstName}!</span>
-                </h2>
-                <p className="si-lead max-w-[50ch] text-[#D9C08A]">
-                  Tap below to join {facebookGroupName} for gates, passes, and
-                  set times.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-                <a
-                  href={facebookGroupUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="si-btn min-h-[52px] w-full sm:w-auto"
-                >
-                  <FacebookIcon className="h-5 w-5" />
-                  <span>Join Facebook Group</span>
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              </div>
-
-              {/* Venue & Google Maps Convenience Actions */}
-              <div className="space-y-3 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-4">
-                <div className="flex items-center gap-2 text-[0.9375rem] font-semibold text-white">
-                  <MapPin className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                  <span>{venue}</span>
+            lastConfirmed?.isFriend ? (
+              /* Dedicated confirmation screen after registering a friend */
+              <div className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8">
+                <div className="si-success-box flex items-center gap-2.5">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#7ED99A]" />
+                  <span>
+                    <strong className="font-bold text-[#7ED99A]">
+                      Friend added.
+                    </strong>{" "}
+                    {confirmedBatch}
+                    {confirmedRoll ? ` (Roll ${confirmedRoll})` : ""}
+                    {confirmedPlusOne === true ? " +1" : ""} is officially on
+                    the Rock Night guest list.
+                  </span>
                 </div>
-                <div className="flex flex-col gap-2.5 sm:flex-row">
-                  <a
-                    href={locationUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="si-btn si-btn--line !min-h-[44px] w-full !px-4 !text-[0.875rem] sm:w-auto"
-                  >
-                    <MapPin className="h-4 w-4" />
-                    <span>Open Location</span>
-                  </a>
-                  <a
-                    href={directionsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="si-btn si-btn--line !min-h-[44px] w-full !px-4 !text-[0.875rem] sm:w-auto"
-                  >
-                    <Navigation className="h-4 w-4" />
-                    <span>Get Directions</span>
-                  </a>
+
+                <div className="space-y-2.5">
+                  <h2 className="si-h1 text-white">
+                    <span className="si-key">{confirmedFirstName}</span> is on
+                    the list!
+                  </h2>
+                  <p className="si-lead max-w-[50ch] text-[#D9C08A]">
+                    Remind them to request to join {facebookGroupName} so admins
+                    can approve them using the Facebook link you added.
+                  </p>
                 </div>
-              </div>
 
-              {/* Next Portals */}
-              <div className="grid gap-3 border-t border-[var(--si-line)] pt-6 sm:grid-cols-3">
-                <Link
-                  href="/bands"
-                  className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
-                >
-                  <div className="min-w-0">
-                    <span className="inline-flex items-center gap-2 font-semibold text-white">
-                      <Mic2 className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                      <span>Band Lineup</span>
-                    </span>
-                    <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
-                      Performing bands &amp; songs
-                    </span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                </Link>
-                <Link
-                  href="/requests"
-                  className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
-                >
-                  <div className="min-w-0">
-                    <span className="inline-flex items-center gap-2 font-semibold text-white">
-                      <Sparkles className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                      <span>Live Requests</span>
-                    </span>
-                    <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
-                      Student stage song requests
-                    </span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                </Link>
-                <Link
-                  href="/playlist"
-                  className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
-                >
-                  <div className="min-w-0">
-                    <span className="inline-flex items-center gap-2 font-semibold text-white">
-                      <Music className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                      <span>Playlist</span>
-                    </span>
-                    <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
-                      In memory of Rock Night
-                    </span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                </Link>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--si-line)] pt-4">
-                {studentSession && (
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
                   <button
                     type="button"
-                    onClick={openUpdateForm}
-                    className="si-link inline-flex min-h-[44px] items-center text-[0.9375rem] font-semibold"
+                    onClick={openFriendForm}
+                    className="si-btn min-h-[52px] w-full sm:w-auto"
                   >
-                    Update my registration
+                    <UserPlus className="h-5 w-5" />
+                    <span>Register Another Friend</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={openFriendForm}
-                  className="si-link inline-flex min-h-[44px] items-center gap-1.5 text-[0.9375rem] font-semibold"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>Register a friend</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLastConfirmed(null);
+                      setFormMode("auto");
+                    }}
+                    className="si-btn si-btn--line min-h-[52px] w-full sm:w-auto"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back to My Check-In</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              /* User's own confirmed check-in pass */
+              <div className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8">
+                <div className="si-success-box flex items-center gap-2.5">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#7ED99A]" />
+                  <span>
+                    <strong className="font-bold text-[#7ED99A]">
+                      {lastConfirmed?.wasUpdate
+                        ? "Details updated."
+                        : "You are in."}
+                    </strong>{" "}
+                    {confirmedBatch}
+                    {confirmedRoll ? ` (Roll ${confirmedRoll})` : ""}
+                    {confirmedPlusOne === true ? " +1" : ""} is officially on
+                    the Rock Night guest list.
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="si-h1 text-white">
+                    See you there,{" "}
+                    <span className="si-key">{confirmedFirstName}!</span>
+                  </h2>
+                  <p className="si-lead max-w-[50ch] text-[#D9C08A]">
+                    Request to join {facebookGroupName} for gates, passes, and
+                    set times — admins will approve you using your Facebook link.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+                  <a
+                    href={facebookGroupUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="si-btn min-h-[52px] w-full sm:w-auto"
+                  >
+                    <FacebookIcon className="h-5 w-5" />
+                    <span>Join Facebook Group</span>
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                </div>
+
+                {/* Venue & Google Maps Convenience Actions */}
+                <div className="space-y-3 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-4">
+                  <div className="flex items-center gap-2 text-[0.9375rem] font-semibold text-white">
+                    <MapPin className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                    <span>{venue}</span>
+                  </div>
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <a
+                      href={locationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="si-btn si-btn--line !min-h-[44px] w-full !px-4 !text-[0.875rem] sm:w-auto"
+                    >
+                      <MapPin className="h-4 w-4" />
+                      <span>Open Location</span>
+                    </a>
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="si-btn si-btn--line !min-h-[44px] w-full !px-4 !text-[0.875rem] sm:w-auto"
+                    >
+                      <Navigation className="h-4 w-4" />
+                      <span>Get Directions</span>
+                    </a>
+                  </div>
+                </div>
+
+                {/* Next Portals */}
+                <div className="grid gap-3 border-t border-[var(--si-line)] pt-6 sm:grid-cols-3">
+                  <Link
+                    href="/bands"
+                    className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
+                  >
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-2 font-semibold text-white">
+                        <Mic2 className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                        <span>Band Lineup</span>
+                      </span>
+                      <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
+                        Performing bands &amp; songs
+                      </span>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                  </Link>
+                  <Link
+                    href="/requests"
+                    className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
+                  >
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-2 font-semibold text-white">
+                        <Sparkles className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                        <span>Live Requests</span>
+                      </span>
+                      <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
+                        Songs to sing live on stage
+                      </span>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                  </Link>
+                  <Link
+                    href="/playlist"
+                    className="si-card si-card--interactive flex-row items-center justify-between gap-2 p-4"
+                  >
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-2 font-semibold text-white">
+                        <Music className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                        <span>Playlist</span>
+                      </span>
+                      <span className="mt-1 block text-[0.75rem] text-[#D9C08A]">
+                        Shared memory soundtrack
+                      </span>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[#FEB400]" />
+                  </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--si-line)] pt-4">
+                  {studentSession && (
+                    <button
+                      type="button"
+                      onClick={openUpdateForm}
+                      className="si-link inline-flex min-h-[44px] items-center text-[0.9375rem] font-semibold"
+                    >
+                      Update my registration
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openFriendForm}
+                    className="si-link inline-flex min-h-[44px] items-center gap-1.5 text-[0.9375rem] font-semibold"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    <span>Register a friend</span>
+                  </button>
+                </div>
+              </div>
+            )
           ) : (
             <form
               onSubmit={handleSubmit}
@@ -592,11 +828,11 @@ export function BatchRollCall({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="si-h2 text-white">
-                    {formMode === "update" ? (
+                    {isUpdateForm ? (
                       <>
                         Update your <span className="si-key">details</span>
                       </>
-                    ) : formMode === "friend" ? (
+                    ) : isFriendForm ? (
                       <>
                         Register a <span className="si-key">friend</span>
                       </>
@@ -607,23 +843,13 @@ export function BatchRollCall({
                     )}
                   </h2>
                   <p className="si-small">
-                    No password needed. Takes 15 seconds.
+                    {isUpdateForm
+                      ? "Edit any field below. You can change your contact or leave Facebook blank to keep your saved link."
+                      : "No password needed. Takes 15 seconds."}
                   </p>
                 </div>
 
-                {!studentSession ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openLoginModal(
-                        "Already registered? Enter your roll number and phone or email to sign back in."
-                      )
-                    }
-                    className="si-link inline-flex min-h-[44px] items-center text-[0.875rem] font-semibold"
-                  >
-                    Already registered? Sign in
-                  </button>
-                ) : (
+                {studentSession && (
                   <button
                     type="button"
                     onClick={() => {
@@ -637,14 +863,14 @@ export function BatchRollCall({
                 )}
               </div>
 
-              <div className="space-y-3.5">
+              <div className="space-y-4">
                 {/* 1. Name */}
                 <div className="si-field !gap-1.5">
                   <label
                     htmlFor="rc-full-name"
                     className="flex flex-wrap items-baseline justify-between gap-x-2"
                   >
-                    <span>Name</span>
+                    <span>Full name</span>
                     <span className="text-[0.75rem] font-normal text-[#D9C08A]">
                       Only your first name appears publicly
                     </span>
@@ -658,55 +884,52 @@ export function BatchRollCall({
                     enterKeyHint="next"
                     placeholder="Anika Rahman"
                     value={displayedName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      saveDraftPatch({ fullName: e.target.value });
+                    }}
                     className="si-input !min-h-[44px] !py-2"
                   />
                 </div>
 
-                {/* 2. IBA Batch quick picks */}
-                <div className="space-y-2">
-                  <span className="block text-[0.875rem] font-semibold text-white">
-                    IBA batch
-                  </span>
-                  <div className="space-y-2">
-                    {/* BBA 31: distinct full-width pill shape */}
-                    {(() => {
-                      const batch31 = IBA_SUGGESTED_BATCHES[0];
-                      const active =
-                        normalizeBatchNumber(displayedBatchDigits) === batch31;
-                      return (
-                        <button
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() =>
-                            setBatchNumber(extractBatchDigits(batch31))
-                          }
-                          className={`si-label inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 px-4 text-[0.875rem] transition-colors duration-[140ms] ${
-                            active
-                              ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
-                              : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
-                          }`}
-                        >
-                          {active && <Check className="h-4 w-4 shrink-0" />}
-                          <span>{batch31}</span>
-                        </button>
-                      );
-                    })()}
+                {/* 2. Explicit IBA BBA Batch Selection — Current Students First + Alumni (BBA 1–30) */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[0.9375rem] font-semibold text-white">
+                      Your IBA BBA batch
+                    </span>
+                    <span
+                      className={`si-label rounded-[4px] px-2 py-0.5 text-[11px] ${
+                        normalizedSelectedBatch
+                          ? "bg-[#FEB400]/20 text-[#FEB400]"
+                          : "border border-[var(--si-line)] bg-[#100D09] text-[#D9C08A]"
+                      }`}
+                    >
+                      {normalizedSelectedBatch
+                        ? `Selected: ${normalizedSelectedBatch}`
+                        : "Select one"}
+                    </span>
+                  </div>
 
-                    {/* BBA 32–35: uniform 4-up grid (2x2 mobile, 4x1 desktop) */}
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {IBA_SUGGESTED_BATCHES.slice(1).map((batch) => {
-                        const active =
-                          normalizeBatchNumber(displayedBatchDigits) === batch;
+                  {/* Current Students (BBA 31–35) — uniform buttons, zero default pre-selection */}
+                  <div className="space-y-1.5">
+                    <span className="block text-[0.75rem] font-semibold uppercase tracking-wide text-[#D9C08A]">
+                      Current students
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Current IBA BBA batches"
+                      className="grid grid-cols-3 gap-2 sm:grid-cols-5"
+                    >
+                      {IBA_CURRENT_BATCHES.map((batch) => {
+                        const active = normalizedSelectedBatch === batch;
                         return (
                           <button
                             key={batch}
                             type="button"
                             aria-pressed={active}
-                            onClick={() =>
-                              setBatchNumber(extractBatchDigits(batch))
-                            }
-                            className={`si-label inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border-2 px-3 text-[0.8125rem] transition-colors duration-[140ms] ${
+                            onClick={() => handleSelectCurrentBatch(batch)}
+                            className={`si-label inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border-2 px-2.5 text-[0.8125rem] transition-colors duration-[140ms] ${
                               active
                                 ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
                                 : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
@@ -721,84 +944,171 @@ export function BatchRollCall({
                       })}
                     </div>
                   </div>
+
+                  {/* Alumni Toggle Button (BBA 1–30) */}
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      aria-expanded={alumniOpen}
+                      onClick={() => setAlumniOpen((o) => !o)}
+                      className={`flex min-h-[46px] w-full cursor-pointer items-center justify-between gap-2 rounded-[4px] border-2 px-3.5 text-left transition-colors duration-[140ms] ${
+                        selectedIsAlumni
+                          ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                          : alumniOpen
+                            ? "border-[#FEB400] bg-[#100D09] text-[#FEB400]"
+                            : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 text-[0.875rem] font-semibold">
+                        <GraduationCap
+                          className={`h-4 w-4 shrink-0 ${
+                            selectedIsAlumni
+                              ? "text-[#100D09]"
+                              : "text-[#FEB400]"
+                          }`}
+                        />
+                        <span>
+                          {selectedIsAlumni
+                            ? `Alumni · ${normalizedSelectedBatch}`
+                            : "Alumni (BBA 1 – 30)"}
+                        </span>
+                      </span>
+                      <span className="si-label inline-flex shrink-0 items-center gap-1 text-[11px]">
+                        <span>
+                          {alumniOpen
+                            ? "Hide"
+                            : selectedIsAlumni
+                              ? "Change"
+                              : "Choose batch"}
+                        </span>
+                        {alumniOpen ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
+                      </span>
+                    </button>
+
+                    {alumniOpen && (
+                      <div
+                        role="group"
+                        aria-label="Alumni IBA BBA batches 1 to 30"
+                        className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-3"
+                      >
+                        <p className="mb-2.5 text-[0.8125rem] text-[#D9C08A]">
+                          Select your BBA alumni batch (newest first):
+                        </p>
+                        <div className="grid grid-cols-3 gap-1.5 min-[420px]:grid-cols-5 sm:grid-cols-6">
+                          {IBA_ALUMNI_BATCHES.map((batch) => {
+                            const active = normalizedSelectedBatch === batch;
+                            return (
+                              <button
+                                key={batch}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => handleSelectAlumniBatch(batch)}
+                                className={`si-label inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-[4px] border px-2 text-[0.75rem] transition-colors duration-[140ms] ${
+                                  active
+                                    ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                                    : "border-[var(--si-line-strong)] bg-[#1C160E] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                                }`}
+                              >
+                                {active && (
+                                  <Check className="h-3 w-3 shrink-0" />
+                                )}
+                                <span>{batch}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* 3. Batch # + Roll # side-by-side */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="si-field !gap-1.5">
-                    <label htmlFor="rc-batch-number">Batch number</label>
-                    <div className="flex items-stretch">
-                      <span
-                        aria-hidden="true"
-                        className="si-label inline-flex min-h-[44px] shrink-0 items-center rounded-l-[4px] border border-r-0 border-[var(--si-line-strong)] bg-[#100D09] px-3 text-[0.8125rem] text-[#FEB400]"
-                      >
-                        BBA
-                      </span>
-                      <input
-                        id="rc-batch-number"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={3}
-                        required
-                        enterKeyHint="next"
-                        aria-label="BBA batch number"
-                        placeholder="e.g. 30"
-                        value={displayedBatchDigits}
-                        onChange={(e) =>
-                          setBatchNumber(
-                            e.target.value.replace(/\D/g, "").slice(0, 3)
-                          )
-                        }
-                        className="si-input min-w-0 flex-1 !min-h-[44px] !rounded-l-none !px-3 !py-2"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="si-field !gap-1.5">
-                    <label htmlFor="rc-roll-number">Roll number</label>
-                    <input
-                      id="rc-roll-number"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={5}
-                      required
-                      enterKeyHint="next"
-                      placeholder="e.g. 15 or 112"
-                      value={displayedRoll}
-                      onChange={(e) =>
-                        setRollNumber(
-                          e.target.value.replace(/\D/g, "").slice(0, 5)
-                        )
+                {/* 3. Class Roll Number */}
+                <div className="si-field !gap-1.5">
+                  <label htmlFor="rc-roll-number">Class roll number</label>
+                  <input
+                    id="rc-roll-number"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={5}
+                    required
+                    enterKeyHint="next"
+                    placeholder="e.g. 15 or 112"
+                    value={displayedRoll}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const digits = raw.replace(/\D/g, "").slice(0, 5);
+                      if (raw !== digits) {
+                        setRollStripHint(true);
+                      } else if (rollStripHint && digits.length > 0) {
+                        setRollStripHint(false);
                       }
-                      className="si-input !min-h-[44px] !px-3 !py-2"
-                    />
-                  </div>
+                      setRollNumber(digits);
+                      saveDraftPatch({ rollNumber: digits });
+                    }}
+                    className="si-input !min-h-[44px] !py-2"
+                  />
+                  <span className="si-help text-[0.8125rem]">
+                    {rollStripHint
+                      ? "Numbers only — skip letters like ZR- or RH- (for ZR-15, just enter 15)."
+                      : "Numbers only — skip letters like ZR- or RH- (not your DU registration number)."}
+                  </span>
                 </div>
 
                 {/* 4. Mobile or email */}
                 <div className="si-field !gap-1.5">
-                  <label htmlFor="rc-contact">Mobile or email</label>
+                  <label htmlFor="rc-contact">Mobile number or email</label>
                   <input
                     id="rc-contact"
                     type="text"
                     required
-                    autoComplete="tel"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
                     enterKeyHint="next"
-                    placeholder="017XXXXXXXX or mail@iba.edu"
+                    placeholder="017XXXXXXXX or you@gmail.com"
                     value={displayedContact}
-                    onChange={(e) => setContact(e.target.value)}
+                    onChange={(e) => {
+                      setContact(e.target.value);
+                      saveDraftPatch({ contact: e.target.value });
+                    }}
                     className="si-input !min-h-[44px] !py-2"
                   />
+                  <span className="si-help text-[0.8125rem]">
+                    Stays private. Remember whichever one you enter here — it
+                    pairs with your roll if you confirm check-in on another
+                    device.
+                  </span>
                 </div>
 
-                {/* 5. Facebook profile URL — merged single box with distinct welcoming Open button */}
+                {/* 5. Facebook profile URL — upfront explanation + merged Open/Paste assist */}
                 <div className="si-field !gap-1.5">
-                  <label htmlFor="rc-facebook">Facebook profile URL</label>
+                  <label htmlFor="rc-facebook">
+                    {isUpdateForm
+                      ? "Facebook profile link (optional)"
+                      : "Facebook profile link"}
+                  </label>
+                  <span className="si-help text-[0.8125rem]">
+                    {isUpdateForm ? (
+                      <>
+                        Leave blank to keep your saved Facebook link, or paste a
+                        new link to replace it.
+                      </>
+                    ) : (
+                      <>
+                        Required so admins can verify and approve your request to
+                        join{" "}
+                        <strong className="font-semibold text-white">
+                          {facebookGroupName}
+                        </strong>
+                        .
+                      </>
+                    )}
+                  </span>
 
                   <div className="rounded-[4px] border border-[var(--si-line-strong)] bg-[#1C160E] transition-colors duration-[140ms] hover:border-[#D9C08A] focus-within:border-white">
                     <a
@@ -833,20 +1143,26 @@ export function BatchRollCall({
                         id="rc-facebook"
                         type="url"
                         inputMode="url"
-                        required
+                        required={!isUpdateForm}
                         autoCapitalize="none"
                         autoCorrect="off"
                         spellCheck={false}
                         enterKeyHint="done"
-                        placeholder="facebook.com/your.profile"
-                        value={facebookUrl}
+                        placeholder={
+                          isUpdateForm
+                            ? "Leave blank to keep current link"
+                            : "facebook.com/your.profile"
+                        }
+                        value={displayedFacebook}
                         onPaste={(e) => {
-                          const pasted = e.clipboardData?.getData("text") ?? "";
+                          const pasted =
+                            e.clipboardData?.getData("text") ?? "";
                           if (!pasted.trim()) return;
                           const normalized = normalizeFacebookUrl(pasted);
                           if (isValidFacebookUrl(normalized)) {
                             e.preventDefault();
                             setFacebookUrl(normalized);
+                            saveDraftPatch({ facebookUrl: normalized });
                             setFbAssistStatus("pasted");
                             setFbAssistTip("Facebook profile link pasted.");
                             setErrorMsg(null);
@@ -854,6 +1170,7 @@ export function BatchRollCall({
                         }}
                         onChange={(e) => {
                           setFacebookUrl(e.target.value);
+                          saveDraftPatch({ facebookUrl: e.target.value });
                           if (fbAssistStatus !== "idle") {
                             setFbAssistStatus("idle");
                             setFbAssistTip(null);
@@ -900,15 +1217,71 @@ export function BatchRollCall({
                   </p>
                 )}
 
-                <p className="si-help text-[0.8125rem]">
-                  Roll &amp; contact stay private and sign you in for song
-                  requests, the Rock Night playlist, and upvotes. Facebook link
-                  is for{" "}
-                  <strong className="font-semibold text-white">
-                    {facebookGroupName}
-                  </strong>{" "}
-                  approval.
-                </p>
+                {/* 6. Optional +1 toggle (Yes / No / Empty) */}
+                <div className="space-y-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[0.9375rem] font-semibold text-white">
+                      Bringing a +1?{" "}
+                      <span className="text-[0.8125rem] font-normal text-[#D9C08A]">
+                        (optional)
+                      </span>
+                    </span>
+                    {displayedPlusOne !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBringingPlusOne(null);
+                          saveDraftPatch({ bringingPlusOne: null });
+                        }}
+                        className="si-link text-[0.8125rem] font-semibold"
+                      >
+                        Clear
+                      </button>
+                    ) : (
+                      <span className="si-label text-[11px] text-[#D9C08A]">
+                        Not set
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[0.8125rem] text-[#D9C08A]">
+                    Leave unselected if you&apos;re not sure yet — you can
+                    always update this later.
+                  </p>
+                  <div
+                    role="group"
+                    aria-label="Bringing a plus one"
+                    className="grid grid-cols-2 gap-2 pt-0.5"
+                  >
+                    {(
+                      [
+                        { value: true, label: "Yes, bringing +1" },
+                        { value: false, label: "No, just me" },
+                      ] as const
+                    ).map((option) => {
+                      const active = displayedPlusOne === option.value;
+                      return (
+                        <button
+                          key={String(option.value)}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            const next = active ? null : option.value;
+                            setBringingPlusOne(next);
+                            saveDraftPatch({ bringingPlusOne: next });
+                          }}
+                          className={`si-label inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border-2 px-3 text-[0.8125rem] transition-colors duration-[140ms] ${
+                            active
+                              ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                              : "border-[var(--si-line-strong)] bg-[#1C160E] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                          }`}
+                        >
+                          {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          <span>{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {errorMsg && (
@@ -930,9 +1303,11 @@ export function BatchRollCall({
                 <span>
                   {submitting
                     ? "Locking In"
-                    : formMode === "update"
+                    : isUpdateForm
                       ? "Save Changes"
-                      : "Count Me In"}
+                      : isFriendForm
+                        ? "Add Friend"
+                        : "Count Me In"}
                 </span>
                 <ArrowRight className="h-5 w-5" />
               </button>
@@ -957,7 +1332,7 @@ export function BatchRollCall({
               <div className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-6 text-center">
                 <p className="font-semibold text-white">Roll call is open</p>
                 <p className="si-small mt-1">
-                  Check in to kick off the IBA crowd list.
+                  Register to kick off the IBA crowd list.
                 </p>
               </div>
             ) : (
@@ -975,7 +1350,7 @@ export function BatchRollCall({
                         {row.attendee_count}
                       </div>
                       <div className="si-small mt-0.5 text-[0.75rem]">
-                        {row.attendee_count === 1 ? "student" : "students"}
+                        {row.attendee_count === 1 ? "person" : "people"}
                       </div>
                     </div>
                   </div>

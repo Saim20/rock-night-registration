@@ -28,6 +28,7 @@ export type StudentSession = {
   batchNumber: string;
   rollNumber: number;
   contact: string;
+  bringingPlusOne: boolean | null;
 };
 
 const STUDENT_SESSION_KEY = "rn2027_student_session";
@@ -44,8 +45,10 @@ type StageExperienceContextValue = {
   awaitingGesture: boolean;
   backdropImage: string;
   studentSession: StudentSession | null;
+  sessionHydrated: boolean;
   loginModalOpen: boolean;
   loginModalReason: string | null;
+  loginModalMode: "prompt" | "confirm";
   setBackdropImage: (imgUrl: string | null) => void;
   setStudentSession: (session: StudentSession | null) => void;
   loginWithCredentials: (
@@ -53,7 +56,7 @@ type StageExperienceContextValue = {
     rawContact: string
   ) => Promise<{ ok: boolean; session?: StudentSession; error?: string }>;
   logoutStudent: () => void;
-  openLoginModal: (reason?: string) => void;
+  openLoginModal: (reason?: string, mode?: "prompt" | "confirm") => void;
   closeLoginModal: () => void;
   playSong: (song: SongWithBand) => void;
   transitionToSong: (song: SongWithBand, forceStart?: boolean) => void;
@@ -117,17 +120,18 @@ export function StageExperienceProvider({
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolumeState] = useState(0.5);
   const [awaitingGesture, setAwaitingGesture] = useState(
-    Boolean(
-      initialSettings?.auto_play_default_song &&
-        (initialDefaultSong ?? initialSongs[0])
-    )
+    Boolean(initialDefaultSong ?? initialSongs[0])
   );
   const [backdropImage, setBackdropImageState] = useState<string>(DEFAULT_BACKDROP);
   const [studentSession, setStudentSessionState] = useState<StudentSession | null>(
     null
   );
+  const [sessionHydrated, setSessionHydrated] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [loginModalReason, setLoginModalReason] = useState<string | null>(null);
+  const [loginModalMode, setLoginModalMode] = useState<"prompt" | "confirm">(
+    "prompt"
+  );
 
   // Restore saved student session from localStorage on client mount & re-sync name/batch from DB
   useEffect(() => {
@@ -156,14 +160,19 @@ export function StageExperienceProvider({
             batchNumber: parsed.batchNumber,
             rollNumber: parsedRoll,
             contact: normalizedContact,
+            bringingPlusOne:
+              typeof parsed.bringingPlusOne === "boolean"
+                ? parsed.bringingPlusOne
+                : null,
           });
+          setSessionHydrated(true);
         }
 
         const hash = await buildIdentityHash(parsedRoll, normalizedContact);
         const supabase = createClient();
         const { data } = await supabase
           .from("registration_identities")
-          .select("registration_id, display_name, batch_number")
+          .select("registration_id, display_name, batch_number, bringing_plus_one")
           .eq("identity_hash", hash)
           .maybeSingle();
 
@@ -175,6 +184,7 @@ export function StageExperienceProvider({
             batchNumber: data.batch_number,
             rollNumber: parsedRoll,
             contact: normalizedContact,
+            bringingPlusOne: data.bringing_plus_one ?? null,
           };
           setStudentSessionState(fresh);
           window.localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(fresh));
@@ -185,6 +195,8 @@ export function StageExperienceProvider({
         }
       } catch {
         // ignore corrupt storage
+      } finally {
+        if (active) setSessionHydrated(true);
       }
     };
     void restore();
@@ -229,7 +241,7 @@ export function StageExperienceProvider({
       const supabase = createClient();
       const { data, error } = await supabase
         .from("registration_identities")
-        .select("registration_id, display_name, batch_number")
+        .select("registration_id, display_name, batch_number, bringing_plus_one")
         .eq("identity_hash", hash)
         .maybeSingle();
 
@@ -237,7 +249,7 @@ export function StageExperienceProvider({
         return {
           ok: false,
           error:
-            "We couldn't match this roll number with that phone or email. Check your entries or register on the Roll Call page first!",
+            "We couldn't match this roll number with that phone or email. Check your entries or register on the Register page first!",
         };
       }
 
@@ -247,6 +259,7 @@ export function StageExperienceProvider({
         batchNumber: data.batch_number,
         rollNumber: parsedRoll,
         contact: normalized,
+        bringingPlusOne: data.bringing_plus_one ?? null,
       };
       setStudentSession(session);
       return { ok: true, session };
@@ -258,19 +271,23 @@ export function StageExperienceProvider({
     setStudentSession(null);
   }, [setStudentSession]);
 
-  const openLoginModal = useCallback((reason?: string) => {
-    setLoginModalReason(reason ?? null);
-    setLoginModalOpen(true);
-  }, []);
+  const openLoginModal = useCallback(
+    (reason?: string, mode: "prompt" | "confirm" = "prompt") => {
+      setLoginModalReason(reason ?? null);
+      setLoginModalMode(mode);
+      setLoginModalOpen(true);
+    },
+    []
+  );
 
   const closeLoginModal = useCallback(() => {
     setLoginModalOpen(false);
     setLoginModalReason(null);
+    setLoginModalMode("prompt");
   }, []);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
-  const hasUserInteractedRef = useRef(false);
-  const userPausedExplicitlyRef = useRef(false);
+  const userSelectedSongRef = useRef(false);
   const isPlayingRef = useRef(false);
   const currentSongRef = useRef<SongWithBand | null>(
     initialDefaultSong ?? initialSongs[0] ?? null
@@ -390,7 +407,8 @@ export function StageExperienceProvider({
     }
   }, [volume, isMuted]);
 
-  // Smoothly crossfade back to default stage backdrop + default site song when returning to general routes
+  // Smoothly crossfade back to default stage backdrop on general routes,
+  // while keeping any track the user explicitly chose or is actively listening to.
   useEffect(() => {
     const isBandOrSongRoute =
       pathname.startsWith("/bands") || pathname.startsWith("/songs");
@@ -399,49 +417,16 @@ export function StageExperienceProvider({
         setBackdropImageState(DEFAULT_BACKDROP);
         if (
           defaultSong &&
+          !userSelectedSongRef.current &&
+          !isPlayingRef.current &&
           currentSongRef.current?.id !== defaultSong.id
         ) {
           setCurrentSong(defaultSong);
-          if (isPlayingRef.current) {
-            void startPlaybackForSong(defaultSong, isMuted ? 0 : volume, 560);
-          }
         }
       }, 0);
       return () => window.clearTimeout(t);
     }
-  }, [pathname, defaultSong, isMuted, volume, startPlaybackForSong]);
-
-  // Unlock audio smoothly on first user interaction when auto_play_default_song is enabled.
-  // Use `click` (not `pointerdown`) so iOS Safari unlocks WebAudio reliably and mobile button taps stay instant.
-  useEffect(() => {
-    if (!settings?.auto_play_default_song || !currentSong) return;
-
-    const unlock = () => {
-      if (hasUserInteractedRef.current) return;
-      hasUserInteractedRef.current = true;
-      window.removeEventListener("click", unlock);
-      window.removeEventListener("keydown", unlock);
-      const target = currentSongRef.current;
-      if (!userPausedExplicitlyRef.current && !isPlayingRef.current && target) {
-        rockSynth.unlockSync();
-        void startPlaybackForSong(target, isMuted ? 0 : volume, 650);
-      }
-    };
-
-    window.addEventListener("click", unlock, { passive: true });
-    window.addEventListener("keydown", unlock, { passive: true });
-
-    return () => {
-      window.removeEventListener("click", unlock);
-      window.removeEventListener("keydown", unlock);
-    };
-  }, [
-    settings?.auto_play_default_song,
-    currentSong,
-    isMuted,
-    volume,
-    startPlaybackForSong,
-  ]);
+  }, [pathname, defaultSong]);
 
   const setBackdropImage = useCallback((imgUrl: string | null) => {
     setBackdropImageState(imgUrl && imgUrl.trim().length > 0 ? imgUrl : DEFAULT_BACKDROP);
@@ -449,8 +434,7 @@ export function StageExperienceProvider({
 
   const playSong = useCallback(
     (song: SongWithBand) => {
-      hasUserInteractedRef.current = true;
-      userPausedExplicitlyRef.current = false;
+      userSelectedSongRef.current = true;
       setCurrentSong(song);
       void startPlaybackForSong(song, isMuted ? 0 : volume, 520);
     },
@@ -463,12 +447,11 @@ export function StageExperienceProvider({
       if (currentSongRef.current?.id === song.id && (!forceStart || isPlayingRef.current)) {
         return;
       }
+      if (forceStart) {
+        userSelectedSongRef.current = true;
+      }
       setCurrentSong(song);
       if (isPlayingRef.current || forceStart) {
-        if (forceStart) {
-          hasUserInteractedRef.current = true;
-          userPausedExplicitlyRef.current = false;
-        }
         void startPlaybackForSong(song, isMuted ? 0 : volume, 560);
       }
     },
@@ -476,16 +459,14 @@ export function StageExperienceProvider({
   );
 
   const togglePlay = useCallback(() => {
-    hasUserInteractedRef.current = true;
     const active = currentSongRef.current;
     if (!active) return;
     if (isPlayingRef.current) {
-      userPausedExplicitlyRef.current = true;
       setIsPlaying(false);
       setAwaitingGesture(false);
       void fadeOutCurrentAudio(280);
     } else {
-      userPausedExplicitlyRef.current = false;
+      userSelectedSongRef.current = true;
       void startPlaybackForSong(active, isMuted ? 0 : volume, 420);
     }
   }, [isMuted, volume, fadeOutCurrentAudio, startPlaybackForSong]);
@@ -582,8 +563,10 @@ export function StageExperienceProvider({
       awaitingGesture,
       backdropImage,
       studentSession,
+      sessionHydrated,
       loginModalOpen,
       loginModalReason,
+      loginModalMode,
       setBackdropImage,
       setStudentSession,
       loginWithCredentials,
@@ -611,8 +594,10 @@ export function StageExperienceProvider({
       awaitingGesture,
       backdropImage,
       studentSession,
+      sessionHydrated,
       loginModalOpen,
       loginModalReason,
+      loginModalMode,
       setBackdropImage,
       setStudentSession,
       loginWithCredentials,

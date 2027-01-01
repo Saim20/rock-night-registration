@@ -8,9 +8,15 @@ type Props = {
   song: SongWithBand;
   size?: "sm" | "lg";
   label?: string;
+  pauseLabel?: string;
 };
 
-export function SongPlayButton({ song, size = "sm", label }: Props) {
+export function SongPlayButton({
+  song,
+  size = "sm",
+  label,
+  pauseLabel,
+}: Props) {
   const { currentSong, isPlaying, playSong, togglePlay } = useStageExperience();
   const isThisPlaying = currentSong?.id === song.id && isPlaying;
 
@@ -30,7 +36,11 @@ export function SongPlayButton({ song, size = "sm", label }: Props) {
         ) : (
           <Play className="h-4 w-4 translate-x-0.5 fill-current" />
         )}
-        <span>{label ?? (isThisPlaying ? "Pause Track" : "Play Track")}</span>
+        <span>
+          {isThisPlaying
+            ? (pauseLabel ?? "Pause Track")
+            : (label ?? "Play Track")}
+        </span>
       </button>
     );
   }

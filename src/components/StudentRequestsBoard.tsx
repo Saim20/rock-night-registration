@@ -1,24 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   ChevronUp,
+  Disc3,
   Info,
   Mic2,
   Plus,
   Send,
   UserCheck,
+  Users,
   X,
 } from "lucide-react";
 import type { StudentSongRequest } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/client";
 import {
-  isValidContact,
-  normalizeContact,
-  parseRollNumber,
+  addNumberToLocalStore,
+  parseStoredNumberSet,
+  readLocalStoreValue,
+  removeNumberFromLocalStore,
+  subscribeLocalStore,
 } from "@/lib/utils";
 import { rockSynth } from "@/lib/audio/rockSynth";
 import { useStageExperience } from "@/components/StageExperienceProvider";
@@ -28,15 +33,11 @@ type Props = {
 };
 
 export function StudentRequestsBoard({ initialRequests }: Props) {
-  const { studentSession, loginWithCredentials, openLoginModal } =
-    useStageExperience();
+  const { studentSession, openLoginModal } = useStageExperience();
   const [requests, setRequests] =
     useState<StudentSongRequest[]>(initialRequests);
-  const [upvotedIds, setUpvotedIds] = useState<Set<number>>(new Set());
   const [showForm, setShowForm] = useState(false);
 
-  const [rollInput, setRollInput] = useState("");
-  const [contactInput, setContactInput] = useState("");
   const [songTitle, setSongTitle] = useState("");
   const [originalArtist, setOriginalArtist] = useState("");
   const [performerSuggestion, setPerformerSuggestion] = useState("");
@@ -48,6 +49,22 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
     text: string;
     needsJoin?: boolean;
   } | null>(null);
+
+  // Persist upvoted IDs per registered attendee across page reloads
+  const upvoteStoreKey = studentSession
+    ? `rn2027_req_upvotes_${studentSession.registrationId ?? `${studentSession.rollNumber}_${studentSession.contact}`}`
+    : null;
+
+  const rawStoredUpvotes = useSyncExternalStore(
+    subscribeLocalStore,
+    () => readLocalStoreValue(upvoteStoreKey),
+    () => ""
+  );
+
+  const upvotedIds = useMemo(
+    () => parseStoredNumberSet(rawStoredUpvotes),
+    [rawStoredUpvotes]
+  );
 
   async function refreshRequests() {
     const supabase = createClient();
@@ -65,27 +82,14 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
     e.preventDefault();
     setFeedback(null);
 
-    const effectiveRoll =
-      studentSession?.rollNumber ?? parseRollNumber(rollInput);
-    const rawContact = (studentSession?.contact || contactInput).trim();
-    const effectiveContact = normalizeContact(rawContact);
+    if (!studentSession) {
+      openLoginModal(
+        "Count yourself in on the guest list to post a live stage song request — or confirm your roll & contact if you already registered.",
+        "prompt"
+      );
+      return;
+    }
 
-    if (!effectiveRoll) {
-      setFeedback({
-        type: "err",
-        text: "Enter the numeric roll number you used on the Roll Call page (e.g. 15 or 112).",
-        needsJoin: true,
-      });
-      return;
-    }
-    if (!isValidContact(effectiveContact)) {
-      setFeedback({
-        type: "err",
-        text: "Enter the registered phone number or email you used on the Roll Call page.",
-        needsJoin: true,
-      });
-      return;
-    }
     if (!songTitle.trim() || !originalArtist.trim()) {
       setFeedback({
         type: "err",
@@ -101,8 +105,8 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
       // DB BEFORE INSERT trigger resolves registration_id, requested_by_name, and requested_by_batch
       // from (submitter_roll_lookup, submitter_contact_lookup) and clears both transient columns.
       const { error } = await supabase.from("student_song_requests").insert({
-        submitter_roll_lookup: effectiveRoll,
-        submitter_contact_lookup: effectiveContact,
+        submitter_roll_lookup: studentSession.rollNumber,
+        submitter_contact_lookup: studentSession.contact,
         song_title: songTitle.trim(),
         original_artist: originalArtist.trim(),
         performer_suggestion: performerSuggestion.trim() || null,
@@ -113,7 +117,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         if (error.message?.includes("NOT_REGISTERED")) {
           setFeedback({
             type: "err",
-            text: "We couldn't match this roll number with that phone or email on the guest list. Check in on the Roll Call page first.",
+            text: "Could not verify your registration on the guest list. Please check in on the Register page.",
             needsJoin: true,
           });
         } else {
@@ -126,10 +130,6 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         return;
       }
 
-      if (!studentSession) {
-        await loginWithCredentials(effectiveRoll, effectiveContact);
-      }
-
       rockSynth.strumChord(55, 22);
       setFeedback({
         type: "ok",
@@ -139,8 +139,6 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
       setOriginalArtist("");
       setPerformerSuggestion("");
       setVibeNote("");
-      setRollInput("");
-      setContactInput("");
       setShowForm(false);
       await refreshRequests();
     } finally {
@@ -151,15 +149,16 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
   async function handleUpvote(requestId: number) {
     if (upvotedIds.has(requestId)) return;
 
-    if (!studentSession) {
+    if (!studentSession || !upvoteStoreKey) {
       openLoginModal(
-        "Sign in with your registered roll number and phone or email to upvote live requests."
+        "Count yourself in on the guest list to upvote live stage requests — or confirm your roll & contact if you already registered.",
+        "prompt"
       );
       return;
     }
 
     setFeedback(null);
-    setUpvotedIds((prev) => new Set(prev).add(requestId));
+    addNumberToLocalStore(upvoteStoreKey, requestId);
     setRequests((prev) =>
       [...prev]
         .map((r) =>
@@ -179,7 +178,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
 
     if (error) {
       if (error.code === "23505") {
-        // Already upvoted previously — revert optimistic +1 while keeping voted state
+        // Already upvoted on another device — sync count while keeping voted state stored locally
         await refreshRequests();
         setFeedback({
           type: "ok",
@@ -188,16 +187,12 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         return;
       }
 
-      setUpvotedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(requestId);
-        return next;
-      });
+      removeNumberFromLocalStore(upvoteStoreKey, requestId);
       await refreshRequests();
       setFeedback({
         type: "err",
         text: error.message?.includes("NOT_REGISTERED")
-          ? "Please sign in with your registered roll number and phone or email to upvote."
+          ? "Please register on the Register page first to upvote."
           : "Could not save your upvote right now. Try again.",
         needsJoin: error.message?.includes("NOT_REGISTERED"),
       });
@@ -211,22 +206,36 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         <div className="space-y-2.5">
           <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
             <Mic2 className="h-4 w-4" />
-            <span>Live Requests &middot; IBA Student Stage</span>
+            <span>Performed Live on Stage &middot; IBA Student Stage</span>
           </span>
           <h1 className="si-h1 text-white">
             Want someone to sing <span className="si-key">your pick?</span>
           </h1>
           <p className="si-lead max-w-[58ch] text-[#D9C08A]">
-            Put in your request, upvote someone else&apos;s. P.S. You can also
-            do something fun, say, a bounty.
+            Request a song you want IBA students to perform live on stage,
+            upvote someone else&apos;s, or drop a fun bounty.
           </p>
-          <p className="inline-flex items-start gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-3 py-2 text-[0.875rem] leading-snug text-[#D9C08A]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#FEB400]" />
-            <span>
-              Heads up: this is just a song request and does not guarantee
-              someone will actually sing it on stage.
-            </span>
-          </p>
+          <div className="flex flex-col gap-2 pt-0.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <p className="inline-flex items-start gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-3 py-2 text-[0.875rem] leading-snug text-[#D9C08A]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#FEB400]" />
+              <span>
+                Heads up: this is a live performance request and does not
+                guarantee someone will sing it on stage.
+              </span>
+            </p>
+            <Link
+              href="/playlist"
+              className="inline-flex min-h-[40px] items-center gap-1.5 text-[0.875rem] font-semibold text-[#D9C08A] transition-colors duration-[140ms] hover:text-[#FEB400]"
+            >
+              <Disc3 className="h-4 w-4 shrink-0 text-[#FEB400]" />
+              <span>
+                Looking for the shared memory playlist instead?{" "}
+                <span className="underline decoration-[#FEB400]/70 underline-offset-4">
+                  Open Playlist
+                </span>
+              </span>
+            </Link>
+          </div>
         </div>
 
         <button
@@ -240,7 +249,7 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
           }`}
         >
           {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          <span>{showForm ? "Close Form" : "Request a Song"}</span>
+          <span>{showForm ? "Close" : "Request a Song"}</span>
         </button>
       </header>
 
@@ -282,18 +291,51 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
         </div>
       )}
 
-      {/* Request Form — visible labels always above inputs, linked to registration */}
-      {showForm && (
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8"
-        >
-          <div className="space-y-2">
+      {/* Upfront Registration Gate (prevents wasted typing) OR Request Form */}
+      {showForm &&
+        (!studentSession ? (
+          <div className="space-y-4 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-5 [box-shadow:var(--si-glow)] sm:p-8">
+            <span className="si-label inline-flex items-center gap-2 text-[#FEB400]">
+              <Users className="h-4 w-4" />
+              <span>Guest List Required</span>
+            </span>
             <h2 className="si-h2 text-white">
-              What should <span className="si-key">IBA perform?</span>
+              Count yourself <span className="si-key">in first</span>
             </h2>
-            {studentSession ? (
+            <p className="si-body max-w-[54ch] text-[#D9C08A]">
+              Only registered IBA attendees can post live song requests so we
+              can attach your name and batch automatically. Takes 15 seconds —
+              no password needed.
+            </p>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+              <Link href="/roll-call" className="si-btn w-full sm:w-auto">
+                <span>Count Me In</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  openLoginModal(
+                    "Enter the class roll number and phone or email you used when registering.",
+                    "confirm"
+                  )
+                }
+                className="si-btn si-btn--line w-full sm:w-auto"
+              >
+                <span>Already registered? Confirm roll &amp; contact</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="space-y-5 rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 [box-shadow:var(--si-glow)] sm:space-y-6 sm:p-8"
+          >
+            <div className="space-y-2">
+              <h2 className="si-h2 text-white">
+                What should <span className="si-key">IBA perform live?</span>
+              </h2>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-4 py-3 text-[0.9375rem]">
                 <span className="inline-flex items-center gap-2 text-[#D9C08A]">
                   <UserCheck className="h-4 w-4 shrink-0 text-[#7ED99A]" />
@@ -311,140 +353,85 @@ export function StudentRequestsBoard({ initialRequests }: Props) {
                   onClick={() => openLoginModal()}
                   className="si-link inline-flex min-h-[44px] items-center text-[0.875rem] font-semibold"
                 >
-                  Switch account
+                  Not you? Change person
                 </button>
               </div>
-            ) : (
-              <p className="si-small">
-                Open to registered attendees. Enter the roll number and phone or
-                email you used on the{" "}
-                <Link href="/roll-call" className="si-link font-semibold">
-                  Roll Call page
-                </Link>
-                , and we&apos;ll attach your name and batch automatically.
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="si-field">
+                <label htmlFor="req-song-title">Song title</label>
+                <input
+                  id="req-song-title"
+                  type="text"
+                  required
+                  placeholder="Dhushor Shomoy"
+                  value={songTitle}
+                  onChange={(e) => setSongTitle(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field">
+                <label htmlFor="req-artist">Original band or artist</label>
+                <input
+                  id="req-artist"
+                  type="text"
+                  required
+                  placeholder="Artcell"
+                  value={originalArtist}
+                  onChange={(e) => setOriginalArtist(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field">
+                <label htmlFor="req-performer">
+                  Nominate an IBA singer or batch (optional)
+                </label>
+                <input
+                  id="req-performer"
+                  type="text"
+                  placeholder="e.g. BBA 32 acoustic crew"
+                  value={performerSuggestion}
+                  onChange={(e) => setPerformerSuggestion(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+
+              <div className="si-field">
+                <label htmlFor="req-note">
+                  Short note or bounty (optional)
+                </label>
+                <input
+                  id="req-note"
+                  type="text"
+                  maxLength={160}
+                  placeholder="Why the stage needs this — or drop a fun bounty"
+                  value={vibeNote}
+                  onChange={(e) => setVibeNote(e.target.value)}
+                  className="si-input"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse items-start justify-between gap-3 pt-2 sm:flex-row sm:items-center">
+              <p className="si-small text-[0.8125rem]">
+                Just a song request &mdash; posting does not guarantee someone
+                will sing it.
               </p>
-            )}
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            {!studentSession && (
-              <>
-                <div className="si-field">
-                  <label htmlFor="req-roll">Registered roll number</label>
-                  <input
-                    id="req-roll"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={5}
-                    required
-                    placeholder="e.g. 15 or 112"
-                    value={rollInput}
-                    onChange={(e) =>
-                      setRollInput(e.target.value.replace(/\D/g, ""))
-                    }
-                    className="si-input"
-                  />
-                  <span className="si-help">
-                    Numeric roll number only. Never shown publicly.
-                  </span>
-                </div>
-
-                <div className="si-field">
-                  <label htmlFor="req-contact">
-                    Registered mobile number or email
-                  </label>
-                  <input
-                    id="req-contact"
-                    type="text"
-                    required
-                    autoComplete="tel"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder="017XXXXXXXX or anika@mail.com"
-                    value={contactInput}
-                    onChange={(e) => setContactInput(e.target.value)}
-                    className="si-input"
-                  />
-                  <span className="si-help">
-                    Paired with your roll number to verify check-in.
-                  </span>
-                </div>
-              </>
-            )}
-
-            <div className="si-field">
-              <label htmlFor="req-song-title">Song title</label>
-              <input
-                id="req-song-title"
-                type="text"
-                required
-                placeholder="Dhushor Shomoy"
-                value={songTitle}
-                onChange={(e) => setSongTitle(e.target.value)}
-                className="si-input"
-              />
+              <button
+                type="submit"
+                disabled={submitting}
+                aria-busy={submitting}
+                className="si-btn w-full shrink-0 sm:w-auto sm:min-w-[180px]"
+              >
+                <Send className="h-4 w-4" />
+                <span>{submitting ? "Posting" : "Post Request"}</span>
+              </button>
             </div>
-
-            <div className="si-field">
-              <label htmlFor="req-artist">Original band or artist</label>
-              <input
-                id="req-artist"
-                type="text"
-                required
-                placeholder="Artcell"
-                value={originalArtist}
-                onChange={(e) => setOriginalArtist(e.target.value)}
-                className="si-input"
-              />
-            </div>
-
-            <div className="si-field">
-              <label htmlFor="req-performer">
-                Nominate an IBA singer or batch (optional)
-              </label>
-              <input
-                id="req-performer"
-                type="text"
-                placeholder="e.g. BBA 32 acoustic crew"
-                value={performerSuggestion}
-                onChange={(e) => setPerformerSuggestion(e.target.value)}
-                className="si-input"
-              />
-            </div>
-
-            <div className="si-field">
-              <label htmlFor="req-note">Short note or bounty (optional)</label>
-              <input
-                id="req-note"
-                type="text"
-                maxLength={160}
-                placeholder="Why the courtyard needs this — or drop a fun bounty"
-                value={vibeNote}
-                onChange={(e) => setVibeNote(e.target.value)}
-                className="si-input"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col-reverse items-start justify-between gap-3 pt-2 sm:flex-row sm:items-center">
-            <p className="si-small text-[0.8125rem]">
-              Just a song request &mdash; posting does not guarantee someone
-              will sing it.
-            </p>
-            <button
-              type="submit"
-              disabled={submitting}
-              aria-busy={submitting}
-              className="si-btn w-full shrink-0 sm:w-auto sm:min-w-[180px]"
-            >
-              <Send className="h-4 w-4" />
-              <span>{submitting ? "Posting" : "Post Request"}</span>
-            </button>
-          </div>
-        </form>
-      )}
+          </form>
+        ))}
 
       {/* Student Stage Song Requests List — compact single-row layout */}
       <div className="space-y-2.5">

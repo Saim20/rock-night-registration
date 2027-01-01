@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, UserCheck, UserCircle2, X } from "lucide-react";
+import { ArrowRight, Menu, UserCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStageExperience } from "@/components/StageExperienceProvider";
@@ -12,8 +12,8 @@ const NAV_ITEMS = [
   { href: "/bands", label: "Bands" },
   { href: "/requests", label: "Live Requests" },
   { href: "/playlist", label: "Playlist" },
-  { href: "/roll-call", label: "Roll Call" },
-  { href: "/amp", label: "Amp" },
+  { href: "/roll-call", label: "Register" },
+  { href: "/amp", label: "Stage Amp" },
 ];
 
 export function Navbar() {
@@ -24,6 +24,7 @@ export function Navbar() {
   const { studentSession, openLoginModal } = useStageExperience();
 
   const mobileOpen = openedPath === pathname;
+  const onRegisterPage = pathname === "/roll-call";
 
   useEffect(() => {
     const onScroll = () => {
@@ -109,29 +110,31 @@ export function Navbar() {
               </nav>
 
               <div className="mt-6 border-t border-[var(--si-line)] pt-5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenedPath(null);
-                    openLoginModal();
-                  }}
-                  className="si-link inline-flex min-h-[48px] cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold"
-                >
-                  {studentSession ? (
-                    <>
-                      <UserCheck className="h-4 w-4" />
-                      <span>
-                        {studentSession.fullName.split(" ")[0]} (
-                        {studentSession.batchNumber})
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <UserCircle2 className="h-4 w-4" />
-                      <span>Student Sign In</span>
-                    </>
-                  )}
-                </button>
+                {studentSession ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedPath(null);
+                      openLoginModal();
+                    }}
+                    className="si-link inline-flex min-h-[48px] cursor-pointer items-center gap-2 text-[0.9375rem] font-semibold"
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    <span>
+                      Checked in: {studentSession.fullName.split(" ")[0]} (
+                      {studentSession.batchNumber})
+                    </span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/roll-call"
+                    onClick={() => setOpenedPath(null)}
+                    className="si-btn w-full"
+                  >
+                    <span>Count Me In</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
               </div>
             </div>
           </div>,
@@ -185,37 +188,32 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Right Controls: Identity and Mobile Menu */}
+          {/* Right Controls: Count Me In CTA (unregistered) OR Checked-In Badge + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openLoginModal()}
-              aria-label={
-                studentSession
-                  ? `Checked in as ${studentSession.fullName}, ${studentSession.batchNumber} Roll ${studentSession.rollNumber}`
-                  : "Sign in with registered roll number and phone or email"
-              }
-              className={`inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2.5 text-[0.875rem] font-semibold transition-colors duration-[140ms] sm:gap-2 sm:px-3 ${
-                studentSession
-                  ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400] hover:bg-[#FEB400]/25"
-                  : "border-[var(--si-line-strong)] bg-[#1C160E] text-white hover:border-[#D9C08A]"
-              }`}
-            >
-              {studentSession ? (
-                <>
-                  <UserCheck className="h-4 w-4 shrink-0" />
-                  <span className="max-w-[88px] truncate sm:max-w-[130px]">
-                    {studentSession.fullName.split(" ")[0]} &middot;{" "}
-                    {studentSession.batchNumber}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <UserCircle2 className="h-4 w-4 shrink-0 text-[#FEB400]" />
-                  <span className="hidden sm:inline">Sign In</span>
-                </>
-              )}
-            </button>
+            {studentSession ? (
+              <button
+                type="button"
+                onClick={() => openLoginModal()}
+                aria-label={`Checked in as ${studentSession.fullName}, ${studentSession.batchNumber} Roll ${studentSession.rollNumber}`}
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-[#FEB400] bg-[#FEB400]/15 px-2.5 text-[0.875rem] font-semibold text-[#FEB400] transition-colors duration-[140ms] hover:bg-[#FEB400]/25 sm:gap-2 sm:px-3"
+              >
+                <UserCheck className="h-4 w-4 shrink-0" />
+                <span className="max-w-[88px] truncate sm:max-w-[130px]">
+                  {studentSession.fullName.split(" ")[0]} &middot;{" "}
+                  {studentSession.batchNumber}
+                </span>
+              </button>
+            ) : (
+              !onRegisterPage && (
+                <Link
+                  href="/roll-call"
+                  className="si-btn !min-h-[44px] whitespace-nowrap !px-3 !text-[0.875rem] sm:!px-4 sm:!text-[0.9375rem]"
+                >
+                  <span>Count Me In</span>
+                  <ArrowRight className="hidden h-4 w-4 sm:inline" />
+                </Link>
+              )
+            )}
 
             {/* Mobile Menu Button (right side, Camel label + icon, min 44px) */}
             <button

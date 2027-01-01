@@ -192,6 +192,7 @@ export type Database = {
       registration_identities: {
         Row: {
           batch_number: string;
+          bringing_plus_one: boolean | null;
           display_name: string;
           identity_hash: string;
           registration_id: number;
@@ -199,6 +200,7 @@ export type Database = {
         };
         Insert: {
           batch_number: string;
+          bringing_plus_one?: boolean | null;
           display_name: string;
           identity_hash: string;
           registration_id: number;
@@ -206,6 +208,7 @@ export type Database = {
         };
         Update: {
           batch_number?: string;
+          bringing_plus_one?: boolean | null;
           display_name?: string;
           identity_hash?: string;
           registration_id?: number;
@@ -257,34 +260,43 @@ export type Database = {
         Row: {
           added_to_fb_group: boolean;
           batch_number: string;
+          bringing_plus_one: boolean | null;
           contact: string;
           contact_normalized: string | null;
           created_at: string;
           facebook_url: string;
           full_name: string;
           id: number;
+          previous_contact_lookup: string | null;
+          previous_roll_lookup: number | null;
           roll_number: number | null;
         };
         Insert: {
           added_to_fb_group?: boolean;
           batch_number: string;
+          bringing_plus_one?: boolean | null;
           contact: string;
           contact_normalized?: never;
           created_at?: string;
           facebook_url: string;
           full_name: string;
           id?: never;
+          previous_contact_lookup?: string | null;
+          previous_roll_lookup?: number | null;
           roll_number?: number | null;
         };
         Update: {
           added_to_fb_group?: boolean;
           batch_number?: string;
+          bringing_plus_one?: boolean | null;
           contact?: string;
           contact_normalized?: never;
           created_at?: string;
           facebook_url?: string;
           full_name?: string;
           id?: never;
+          previous_contact_lookup?: string | null;
+          previous_roll_lookup?: number | null;
           roll_number?: number | null;
         };
         Relationships: [];

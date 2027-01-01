@@ -49,6 +49,7 @@ import { useStageExperience } from "@/components/StageExperienceProvider";
 import { FacebookIcon } from "@/components/Icons";
 
 type AdminTab = "stage" | "attendees" | "bands" | "requests" | "playlist";
+type PlusOneFilter = "ALL" | "YES" | "NO" | "EMPTY";
 
 type InitialAdminData = {
   settings: SiteSettings | null;
@@ -202,6 +203,7 @@ export function AdminDashboard({
   const [searchQuery, setSearchQuery] = useState("");
   const [batchFilter, setBatchFilter] = useState("ALL");
   const [onlyPendingFb, setOnlyPendingFb] = useState(false);
+  const [plusOneFilter, setPlusOneFilter] = useState<PlusOneFilter>("ALL");
 
   // Band & song editor state
   const [selectedBandId, setSelectedBandId] = useState<number | null>(
@@ -479,6 +481,32 @@ export function AdminDashboard({
     }
   }
 
+  async function handleCyclePlusOne(reg: Registration) {
+    const nextVal: boolean | null =
+      reg.bringing_plus_one === null
+        ? true
+        : reg.bringing_plus_one === true
+          ? false
+          : null;
+
+    setRegistrations((prev) =>
+      prev.map((r) =>
+        r.id === reg.id ? { ...r, bringing_plus_one: nextVal } : r
+      )
+    );
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("registrations")
+      .update({ bringing_plus_one: nextVal })
+      .eq("id", reg.id);
+
+    if (error) {
+      showToast("err", "Could not update +1 status.");
+      await loadAllAdminData();
+    }
+  }
+
   async function handleDeleteRegistration(id: number) {
     const supabase = createClient();
     const { error } = await supabase.from("registrations").delete().eq("id", id);
@@ -491,23 +519,29 @@ export function AdminDashboard({
     showToast("ok", "Registration removed and batch roll call updated.");
   }
 
-  function handleExportCsv() {
+  function handleExportCsv(rowsToExport: Registration[]) {
     const headers = [
       "Name",
       "Email/Phone",
       "IBA Batch",
       "Roll Number",
+      "Bringing +1",
       "Facebook Profile",
       "Added to FB Group",
       "Registered At",
     ];
     const escapeCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
-    const rows = registrations.map((r) =>
+    const rows = rowsToExport.map((r) =>
       [
         r.full_name,
         r.contact,
         r.batch_number,
         r.roll_number !== null ? String(r.roll_number) : "",
+        r.bringing_plus_one === true
+          ? "Yes"
+          : r.bringing_plus_one === false
+            ? "No"
+            : "",
         r.facebook_url,
         r.added_to_fb_group ? "Yes" : "No",
         new Date(r.created_at).toLocaleString(),
@@ -976,7 +1010,9 @@ export function AdminDashboard({
 
   const uniqueBatches = useMemo(() => {
     const set = new Set(registrations.map((r) => r.batch_number));
-    return Array.from(set).sort();
+    return Array.from(set).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true })
+    );
   }, [registrations]);
 
   const filteredRegistrations = useMemo(() => {
@@ -984,6 +1020,10 @@ export function AdminDashboard({
     return registrations.filter((r) => {
       if (batchFilter !== "ALL" && r.batch_number !== batchFilter) return false;
       if (onlyPendingFb && r.added_to_fb_group) return false;
+      if (plusOneFilter === "YES" && r.bringing_plus_one !== true) return false;
+      if (plusOneFilter === "NO" && r.bringing_plus_one !== false) return false;
+      if (plusOneFilter === "EMPTY" && r.bringing_plus_one !== null)
+        return false;
       if (!q) return true;
       return (
         r.full_name.toLowerCase().includes(q) ||
@@ -993,7 +1033,7 @@ export function AdminDashboard({
         r.facebook_url.toLowerCase().includes(q)
       );
     });
-  }, [registrations, searchQuery, batchFilter, onlyPendingFb]);
+  }, [registrations, searchQuery, batchFilter, onlyPendingFb, plusOneFilter]);
 
   // SIGN-IN SCREEN
   if (!signedInEmail || !isAdmin) {
@@ -1060,7 +1100,7 @@ export function AdminDashboard({
           <div className="mt-6 border-t border-[var(--si-line)] pt-4 text-[0.875rem] text-[#D9C08A]">
             Students checking in for Rock Night do not need an account.{" "}
             <Link href="/roll-call" className="si-link font-semibold">
-              Go to Roll Call
+              Go to Register
             </Link>
             .
           </div>
@@ -1072,6 +1112,24 @@ export function AdminDashboard({
   const selectedBand = bands.find((b) => b.id === selectedBandId) ?? null;
   const selectedBandSongs = songs.filter((s) => s.band_id === selectedBandId);
   const pendingFbCount = registrations.filter((r) => !r.added_to_fb_group).length;
+  const plusOneYesCount = registrations.filter(
+    (r) => r.bringing_plus_one === true
+  ).length;
+  const plusOneNoCount = registrations.filter(
+    (r) => r.bringing_plus_one === false
+  ).length;
+  const plusOneEmptyCount = registrations.filter(
+    (r) => r.bringing_plus_one === null
+  ).length;
+  const estimatedTotalGuests = registrations.length + plusOneYesCount;
+  const filteredPlusOneYesCount = filteredRegistrations.filter(
+    (r) => r.bringing_plus_one === true
+  ).length;
+  const hasActiveAttendeeFilters =
+    Boolean(searchQuery.trim()) ||
+    batchFilter !== "ALL" ||
+    onlyPendingFb ||
+    plusOneFilter !== "ALL";
 
   return (
     <div className="si-container space-y-6 py-6 pb-12 sm:space-y-8 sm:py-14 sm:pb-20">
@@ -1125,36 +1183,89 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5">
+      {/* KPI Row — clickable quick-jump cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("attendees");
+            setPlusOneFilter("ALL");
+            setOnlyPendingFb(false);
+          }}
+          className="cursor-pointer rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 text-left transition-colors duration-[140ms] hover:border-[#FEB400] sm:p-5"
+        >
           <div className="si-label text-[12px] text-[#D9C08A]">Total RSVPs</div>
           <div className="si-h1 si-num mt-2 text-white">
             {registrations.length}
           </div>
-        </div>
-        <div className="rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-5">
-          <div className="si-label text-[12px] text-[#FEB400]">
+          <div className="si-small mt-1 text-[0.75rem]">
+            {estimatedTotalGuests} incl. +1s
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("attendees");
+            setPlusOneFilter("YES");
+            setOnlyPendingFb(false);
+          }}
+          className="cursor-pointer rounded-[4px] border border-[#FEB400] bg-[#1C160E] p-4 text-left transition-colors duration-[140ms] hover:bg-[#FEB400]/10 sm:p-5"
+        >
+          <div className="si-label text-[12px] text-[#FEB400]">Bringing +1</div>
+          <div className="si-h1 si-num mt-2 text-[#FEB400]">
+            {plusOneYesCount}
+          </div>
+          <div className="si-small mt-1 text-[0.75rem]">
+            {plusOneNoCount} no &middot; {plusOneEmptyCount} unset
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("attendees");
+            setOnlyPendingFb(true);
+            setPlusOneFilter("ALL");
+          }}
+          className="cursor-pointer rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 text-left transition-colors duration-[140ms] hover:border-[#FEB400] sm:p-5"
+        >
+          <div className="si-label text-[12px] text-[#D9C08A]">
             Pending FB Add
           </div>
           <div className="si-h1 si-num mt-2 text-[#FEB400]">
             {pendingFbCount}
           </div>
-        </div>
-        <div className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5">
+          <div className="si-small mt-1 text-[0.75rem]">
+            Click to filter pending
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("bands")}
+          className="cursor-pointer rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 text-left transition-colors duration-[140ms] hover:border-[#FEB400] sm:p-5"
+        >
           <div className="si-label text-[12px] text-[#D9C08A]">
             Bands / Songs
           </div>
           <div className="si-h1 si-num mt-2 text-white">
             {bands.length} / {songs.length}
           </div>
-        </div>
-        <div className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-5">
+          <div className="si-small mt-1 text-[0.75rem]">Manage lineup</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("playlist")}
+          className="col-span-2 cursor-pointer rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 text-left transition-colors duration-[140ms] hover:border-[#FEB400] md:col-span-1 sm:p-5"
+        >
           <div className="si-label text-[12px] text-[#D9C08A]">
             Playlist Picks
           </div>
           <div className="si-h1 si-num mt-2 text-white">{playlist.length}</div>
-        </div>
+          <div className="si-small mt-1 text-[0.75rem]">View memory wall</div>
+        </button>
       </div>
 
       {/* Navigation Tabs */}
@@ -1513,7 +1624,7 @@ export function AdminDashboard({
 
       {/* TAB 2: ATTENDEES & PRIVATE FACEBOOK GROUP INVITES */}
       {activeTab === "attendees" && (
-        <section className="space-y-5 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-6">
+        <section className="space-y-5 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-6">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <h2 className="si-h2 text-white">
@@ -1521,18 +1632,88 @@ export function AdminDashboard({
                 {filteredRegistrations.length})
               </h2>
               <p className="si-small mt-1">
-                Open each student&apos;s Facebook link to approve them into the
-                private group, then mark them added.
+                Showing{" "}
+                <strong className="font-semibold text-white">
+                  {filteredRegistrations.length}
+                </strong>{" "}
+                {filteredRegistrations.length === 1 ? "person" : "people"}
+                {" · "}
+                <strong className="font-semibold text-[#FEB400]">
+                  {filteredPlusOneYesCount} bringing +1
+                </strong>{" "}
+                ({filteredRegistrations.length + filteredPlusOneYesCount} total
+                headcount). Click any +1 pill to cycle Yes / No / Unset.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="si-btn si-btn--line shrink-0"
-            >
-              <Download className="h-4 w-4" />
-              <span>Export CSV</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasActiveAttendeeFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setBatchFilter("ALL");
+                    setOnlyPendingFb(false);
+                    setPlusOneFilter("ALL");
+                  }}
+                  className="si-link inline-flex min-h-[44px] items-center px-2 text-[0.875rem] font-semibold"
+                >
+                  Reset filters
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleExportCsv(filteredRegistrations)}
+                className="si-btn si-btn--line shrink-0"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export CSV ({filteredRegistrations.length})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* +1 Quick-Filter Pills */}
+          <div
+            role="group"
+            aria-label="Filter attendees by plus one status"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {(
+              [
+                {
+                  id: "ALL",
+                  label: `All (${registrations.length})`,
+                },
+                {
+                  id: "YES",
+                  label: `Bringing +1 (${plusOneYesCount})`,
+                },
+                {
+                  id: "NO",
+                  label: `No +1 (${plusOneNoCount})`,
+                },
+                {
+                  id: "EMPTY",
+                  label: `Not Set (${plusOneEmptyCount})`,
+                },
+              ] as const
+            ).map((pill) => {
+              const active = plusOneFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPlusOneFilter(pill.id)}
+                  className={`si-label inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border-2 px-3.5 text-[0.8125rem] transition-colors duration-[140ms] ${
+                    active
+                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                      : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Filters */}
@@ -1587,20 +1768,25 @@ export function AdminDashboard({
             <table className="w-full text-left text-[0.9375rem]">
               <thead>
                 <tr className="border-b border-[var(--si-line)] text-[#D9C08A]">
-                  <th className="si-label py-3 pr-4 text-[12px]">Student</th>
+                  <th className="si-label py-3 pr-4 text-[12px]">Attendee</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Batch</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Roll</th>
+                  <th className="si-label py-3 pr-4 text-[12px]">+1</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Contact</th>
                   <th className="si-label py-3 pr-4 text-[12px]">Facebook</th>
-                  <th className="si-label py-3 pr-4 text-[12px]">Group Status</th>
-                  <th className="si-label py-3 text-right text-[12px]">Remove</th>
+                  <th className="si-label py-3 pr-4 text-[12px]">
+                    Group Status
+                  </th>
+                  <th className="si-label py-3 text-right text-[12px]">
+                    Remove
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--si-line)]">
                 {filteredRegistrations.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="py-10 text-center text-[#D9C08A]"
                     >
                       No registrations match this filter yet.
@@ -1629,6 +1815,38 @@ export function AdminDashboard({
                         <span className="si-num font-semibold text-white">
                           {reg.roll_number ?? "—"}
                         </span>
+                      </td>
+                      <td className="whitespace-nowrap py-3.5 pr-4">
+                        <button
+                          type="button"
+                          onClick={() => void handleCyclePlusOne(reg)}
+                          title="Click to cycle: Unset → Yes → No → Unset"
+                          aria-label={`Bringing +1 for ${reg.full_name}: ${
+                            reg.bringing_plus_one === true
+                              ? "Yes"
+                              : reg.bringing_plus_one === false
+                                ? "No"
+                                : "Not set"
+                          }. Click to change.`}
+                          className={`si-label inline-flex min-h-[44px] min-w-[78px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border px-2.5 text-[12px] transition-colors duration-[140ms] ${
+                            reg.bringing_plus_one === true
+                              ? "border-[#FEB400] bg-[#FEB400]/15 text-[#FEB400] hover:bg-[#FEB400]/25"
+                              : reg.bringing_plus_one === false
+                                ? "border-[var(--si-line-strong)] bg-[#100D09] text-white/85 hover:border-[#FEB400]"
+                                : "border-[var(--si-line)] bg-[#100D09]/50 text-[#D9C08A] hover:border-[#FEB400] hover:text-white"
+                          }`}
+                        >
+                          {reg.bringing_plus_one === true ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 shrink-0" />
+                              <span>+1 Yes</span>
+                            </>
+                          ) : reg.bringing_plus_one === false ? (
+                            <span>No</span>
+                          ) : (
+                            <span>Unset</span>
+                          )}
+                        </button>
                       </td>
                       <td className="whitespace-nowrap py-3.5 pr-4 text-white/90">
                         {reg.contact}

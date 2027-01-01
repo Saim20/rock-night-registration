@@ -301,10 +301,80 @@ export function getBandFallbackImage(slug: string): string {
   return "/images/hero-stage.jpg";
 }
 
-export const IBA_SUGGESTED_BATCHES = [
+export const IBA_CURRENT_BATCHES = [
   "BBA 31",
   "BBA 32",
   "BBA 33",
   "BBA 34",
   "BBA 35",
 ] as const;
+
+export const IBA_SUGGESTED_BATCHES = IBA_CURRENT_BATCHES;
+
+// Alumni BBA batches ordered newest-first (BBA 30 down to BBA 1)
+export const IBA_ALUMNI_BATCHES = Array.from(
+  { length: 30 },
+  (_, idx) => `BBA ${30 - idx}`
+);
+
+export function isAlumniBatch(raw: string): boolean {
+  const digits = Number(extractBatchDigits(raw));
+  return Number.isInteger(digits) && digits >= 1 && digits <= 30;
+}
+
+const LOCAL_STORE_EVENT = "rn2027-local-store-change";
+
+export function subscribeLocalStore(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(LOCAL_STORE_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(LOCAL_STORE_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export function readLocalStoreValue(key: string | null): string {
+  if (!key || typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function writeLocalStoreValue(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, value);
+    window.dispatchEvent(new Event(LOCAL_STORE_EVENT));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function parseStoredNumberSet(raw: string): Set<number> {
+  if (!raw) return new Set<number>();
+  try {
+    const arr = JSON.parse(raw) as unknown;
+    if (!Array.isArray(arr)) return new Set<number>();
+    return new Set(
+      arr.filter((v): v is number => typeof v === "number" && Number.isFinite(v))
+    );
+  } catch {
+    return new Set<number>();
+  }
+}
+
+export function addNumberToLocalStore(key: string, id: number): void {
+  const existing = parseStoredNumberSet(readLocalStoreValue(key));
+  existing.add(id);
+  writeLocalStoreValue(key, JSON.stringify(Array.from(existing)));
+}
+
+export function removeNumberFromLocalStore(key: string, id: number): void {
+  const existing = parseStoredNumberSet(readLocalStoreValue(key));
+  if (!existing.has(id)) return;
+  existing.delete(id);
+  writeLocalStoreValue(key, JSON.stringify(Array.from(existing)));
+}

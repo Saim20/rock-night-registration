@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Gauge,
   Music,
-  Radio,
 } from "lucide-react";
 import { getSongBySlug } from "@/lib/data";
 import type { SongWithBand } from "@/lib/supabase/database.types";
@@ -26,7 +25,7 @@ export default async function SongDetailPage({
 
   if (!data) notFound();
 
-  const { song, band, bandSongs, isDefaultSong } = data;
+  const { song, band, bandSongs } = data;
   const cover = band.image_url || getBandFallbackImage(band.slug);
   const otherSongs = bandSongs.filter((s) => s.id !== song.id);
 
@@ -65,12 +64,6 @@ export default async function SongDetailPage({
                 >
                   {band.name}
                 </Link>
-                {isDefaultSong && (
-                  <span className="si-label inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[#FEB400] bg-[#100D09] px-2.5 py-1 text-[#FEB400]">
-                    <Radio className="h-3.5 w-3.5" />
-                    <span>Default Track</span>
-                  </span>
-                )}
               </div>
 
               <h1 className="si-h1 text-white">{song.title}</h1>

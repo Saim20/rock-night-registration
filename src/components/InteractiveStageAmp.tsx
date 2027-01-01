@@ -298,18 +298,24 @@ export function InteractiveStageAmp() {
 
   return (
     <div className="si-container max-w-5xl space-y-5 py-6 pb-12 sm:space-y-6 sm:py-14 sm:pb-20">
-      {/* AMP HEAD: OSCILLOSCOPE + CHANNELS + LIVE KNOBS + FX PEDALS */}
+      {/* COMPACT AMP HEADER: TITLE + INTRO + CHANNELS + LIVE WAVEFORM */}
       <section className="rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
-        <div className="grid items-center gap-6 lg:grid-cols-12">
-          {/* Title + Channel Switcher */}
-          <div className="space-y-4 lg:col-span-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h1 className="si-h1 text-white">
-                Stage <span className="si-key">amp</span>
-              </h1>
-              <span className="si-label rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-2.5 py-1 text-[12px] text-[#FEB400]">
-                {statusLabel}
-              </span>
+        <div className="grid items-center gap-5 lg:grid-cols-12">
+          {/* Title, Intro & Channel Switcher */}
+          <div className="space-y-3.5 lg:col-span-5">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h1 className="si-h1 text-white">
+                  Stage <span className="si-key">amp</span>
+                </h1>
+                <span className="si-label rounded-[4px] border border-[var(--si-line)] bg-[#100D09] px-2.5 py-1 text-[12px] text-[#FEB400]">
+                  {statusLabel}
+                </span>
+              </div>
+              <p className="si-small text-[#D9C08A]">
+                Interactive guitar rig &amp; looper &mdash; tap any chord or
+                lead pad below to jam right in your browser.
+              </p>
             </div>
 
             {/* Clean / Crunch / Metal Amp Channels */}
@@ -327,7 +333,7 @@ export function InteractiveStageAmp() {
                       if (ch.id === "crunch" && drive < 35) setDrive(58);
                       if (ch.id === "metal" && drive < 70) setDrive(88);
                     }}
-                    className={`si-label min-h-[48px] rounded-[4px] border-2 transition-colors duration-[140ms] ${
+                    className={`si-label min-h-[46px] rounded-[4px] border-2 transition-colors duration-[140ms] ${
                       active
                         ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
                         : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
@@ -355,90 +361,138 @@ export function InteractiveStageAmp() {
               width={560}
               height={76}
               aria-hidden="true"
-              className="h-[72px] w-full rounded-[2px]"
+              className="h-[54px] w-full rounded-[2px] sm:h-[72px]"
             />
           </div>
         </div>
+      </section>
 
-        {/* REAL WORKING KNOBS + STOMPBOX PEDALS */}
-        <div className="mt-6 grid gap-4 border-t border-[var(--si-line)] pt-6 md:grid-cols-12">
-          {/* Drive Slider */}
-          <div className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-4 md:col-span-4">
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="rig-drive" className="si-label text-white">
-                Drive
-              </label>
-              <span className="si-label text-[#FEB400]">{drive}%</span>
-            </div>
-            <input
-              id="rig-drive"
-              type="range"
-              min={0}
-              max={100}
-              value={drive}
-              onChange={(e) => setDrive(Number(e.target.value))}
-              className="h-9 w-full cursor-pointer touch-pan-y accent-[#FEB400]"
-            />
-            <div className="mt-1.5 flex justify-between text-[0.75rem] text-[#D9C08A]">
-              <span>Clean</span>
-              <span>Crunch</span>
-              <span>Fuzz</span>
-            </div>
+      {/* PLAYABLE CHORDS (KEYS 1-8) + LEAD SOLO STRINGS (KEYS A-J) — HIGH UP FOR INSTANT MOBILE PLAY */}
+      <section className="space-y-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
+        {/* Power Chords */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="si-h3 text-white">
+              Power <span className="si-key">chords</span>
+            </h2>
+            <span className="si-small">
+              <span className="sm:hidden">Tap pads to strum</span>
+              <span className="hidden sm:inline">
+                Tap or press keys 1 &ndash; 8
+              </span>
+            </span>
           </div>
+          <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:grid-cols-8">
+            {CHORDS.map((chord) => {
+              const hit = activePad === chord.name;
+              return (
+                <button
+                  key={chord.name}
+                  type="button"
+                  onPointerDown={() => triggerChord(chord.name, chord.midi)}
+                  className={`flex min-h-[68px] touch-none select-none flex-col items-center justify-center rounded-[4px] border-2 py-3 transition-colors duration-[140ms] sm:min-h-[84px] sm:py-4 ${
+                    hit
+                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09] [box-shadow:var(--si-glow)]"
+                      : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+                  }`}
+                >
+                  <span className="si-h3 leading-none sm:text-[1.75rem]">
+                    {chord.name}
+                  </span>
+                  <span
+                    className={`si-label mt-1.5 hidden text-[11px] sm:mt-2 sm:inline-block ${
+                      hit ? "text-[#100D09]" : "text-[#D9C08A]"
+                    }`}
+                  >
+                    Key {chord.key}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-          {/* Tone Slider */}
-          <div className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-4 md:col-span-4">
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="rig-tone" className="si-label text-white">
-                Tone
-              </label>
-              <span className="si-label text-[#FEB400]">{tone}%</span>
-            </div>
-            <input
-              id="rig-tone"
-              type="range"
-              min={0}
-              max={100}
-              value={tone}
-              onChange={(e) => setTone(Number(e.target.value))}
-              className="h-9 w-full cursor-pointer touch-pan-y accent-[#FEB400]"
-            />
-            <div className="mt-1.5 flex justify-between text-[0.75rem] text-[#D9C08A]">
-              <span>Dark</span>
-              <span>Warm</span>
-              <span>Bright</span>
-            </div>
+        {/* Lead Solo Scale */}
+        <div className="space-y-3 border-t border-[var(--si-line)] pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="si-h3 text-white">
+              Lead solo frets{" "}
+              <span className="si-key">(E minor pentatonic)</span>
+            </h2>
+            <span className="si-small">
+              <span className="sm:hidden">Tap to solo</span>
+              <span className="hidden sm:inline">
+                Tap or press A S D F G H J
+              </span>
+            </span>
           </div>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-2.5">
+            {LEAD_NOTES.map((note) => {
+              const hit = activePad === `Lead ${note.name}`;
+              return (
+                <button
+                  key={note.name}
+                  type="button"
+                  onPointerDown={() => triggerLead(note.name, note.midi)}
+                  className={`flex min-h-[64px] touch-none select-none flex-col items-center justify-center rounded-[4px] border-2 py-2.5 transition-colors duration-[140ms] sm:min-h-[72px] sm:py-3 ${
+                    hit
+                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09] [box-shadow:var(--si-glow)]"
+                      : "border-[var(--si-line-strong)] bg-[#100D09] text-[#FEB400] hover:border-[#FEB400]"
+                  }`}
+                >
+                  <span className="si-h3 leading-none">{note.name}</span>
+                  <span
+                    className={`si-label mt-1.5 hidden text-[11px] sm:inline-block ${
+                      hit ? "text-[#100D09]" : "text-[#D9C08A]"
+                    }`}
+                  >
+                    {note.key}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-          {/* FX Stompboxes */}
-          <div className="grid grid-cols-2 gap-3 md:col-span-4">
-            <button
-              type="button"
-              aria-pressed={echoOn}
-              onClick={() => setEchoOn((v) => !v)}
-              className={`si-label flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-[4px] border-2 p-3 transition-colors duration-[140ms] ${
-                echoOn
-                  ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
-                  : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
-              }`}
-            >
-              <Waves className="h-5 w-5" />
-              <span>Echo {echoOn ? "On" : "Off"}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={chorusOn}
-              onClick={() => setChorusOn((v) => !v)}
-              className={`si-label flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-[4px] border-2 p-3 transition-colors duration-[140ms] ${
-                chorusOn
-                  ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
-                  : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
-              }`}
-            >
-              <Sparkles className="h-5 w-5" />
-              <span>Chorus {chorusOn ? "On" : "Off"}</span>
-            </button>
-          </div>
+        {/* Stage FX Buttons */}
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--si-line)] pt-6">
+          <button
+            type="button"
+            onClick={() => {
+              pauseSiteMusicIfPlaying();
+              ampRig.playShred();
+              flashPad("Shred");
+            }}
+            className="si-btn"
+          >
+            <Zap className="h-4 w-4 fill-current" />
+            <span>Shred</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              pauseSiteMusicIfPlaying();
+              ampRig.playWhammyDive();
+              flashPad("Whammy Dive");
+            }}
+            className="si-btn si-btn--line"
+          >
+            <Waves className="h-4 w-4" />
+            <span>Whammy Dive</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              ampRig.playCrowdCheer();
+              flashPad("Crowd Roar");
+            }}
+            className="si-btn si-btn--line"
+          >
+            <Volume2 className="h-4 w-4" />
+            <span>Crowd Roar</span>
+          </button>
         </div>
       </section>
 
@@ -604,128 +658,89 @@ export function InteractiveStageAmp() {
         </div>
       </section>
 
-      {/* PLAYABLE CHORDS (KEYS 1-8) + LEAD SOLO STRINGS (KEYS A-J) */}
-      <section className="space-y-6 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
-        {/* Power Chords */}
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="si-h3 text-white">
-              Power <span className="si-key">chords</span>
-            </h2>
-            <span className="si-small">
-              <span className="sm:hidden">Tap pads to strum</span>
-              <span className="hidden sm:inline">Tap or press keys 1 &ndash; 8</span>
-            </span>
+      {/* REAL WORKING KNOBS + STOMPBOX PEDALS */}
+      <section className="space-y-4 rounded-[4px] border border-[var(--si-line)] bg-[#1C160E] p-4 sm:p-7">
+        <h2 className="si-h3 text-white">
+          Tone &amp; <span className="si-key">FX pedals</span>
+        </h2>
+        <div className="grid gap-4 md:grid-cols-12">
+          {/* Drive Slider */}
+          <div className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-4 md:col-span-4">
+            <div className="mb-2 flex items-center justify-between">
+              <label htmlFor="rig-drive" className="si-label text-white">
+                Drive
+              </label>
+              <span className="si-label text-[#FEB400]">{drive}%</span>
+            </div>
+            <input
+              id="rig-drive"
+              type="range"
+              min={0}
+              max={100}
+              value={drive}
+              onChange={(e) => setDrive(Number(e.target.value))}
+              className="h-9 w-full cursor-pointer touch-pan-y accent-[#FEB400]"
+            />
+            <div className="mt-1.5 flex justify-between text-[0.75rem] text-[#D9C08A]">
+              <span>Clean</span>
+              <span>Crunch</span>
+              <span>Fuzz</span>
+            </div>
           </div>
-          <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:grid-cols-8">
-            {CHORDS.map((chord) => {
-              const hit = activePad === chord.name;
-              return (
-                <button
-                  key={chord.name}
-                  type="button"
-                  onPointerDown={() => triggerChord(chord.name, chord.midi)}
-                  className={`flex min-h-[68px] touch-none select-none flex-col items-center justify-center rounded-[4px] border-2 py-3 transition-colors duration-[140ms] sm:min-h-[84px] sm:py-4 ${
-                    hit
-                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09] [box-shadow:var(--si-glow)]"
-                      : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
-                  }`}
-                >
-                  <span className="si-h3 leading-none sm:text-[1.75rem]">
-                    {chord.name}
-                  </span>
-                  <span
-                    className={`si-label mt-1.5 hidden text-[11px] sm:inline-block sm:mt-2 ${
-                      hit ? "text-[#100D09]" : "text-[#D9C08A]"
-                    }`}
-                  >
-                    Key {chord.key}
-                  </span>
-                </button>
-              );
-            })}
+
+          {/* Tone Slider */}
+          <div className="rounded-[4px] border border-[var(--si-line)] bg-[#100D09] p-4 md:col-span-4">
+            <div className="mb-2 flex items-center justify-between">
+              <label htmlFor="rig-tone" className="si-label text-white">
+                Tone
+              </label>
+              <span className="si-label text-[#FEB400]">{tone}%</span>
+            </div>
+            <input
+              id="rig-tone"
+              type="range"
+              min={0}
+              max={100}
+              value={tone}
+              onChange={(e) => setTone(Number(e.target.value))}
+              className="h-9 w-full cursor-pointer touch-pan-y accent-[#FEB400]"
+            />
+            <div className="mt-1.5 flex justify-between text-[0.75rem] text-[#D9C08A]">
+              <span>Dark</span>
+              <span>Warm</span>
+              <span>Bright</span>
+            </div>
           </div>
-        </div>
 
-        {/* Lead Solo Scale */}
-        <div className="space-y-3 border-t border-[var(--si-line)] pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="si-h3 text-white">
-              Lead solo frets{" "}
-              <span className="si-key">(E minor pentatonic)</span>
-            </h2>
-            <span className="si-small">
-              <span className="sm:hidden">Tap to solo</span>
-              <span className="hidden sm:inline">Tap or press A S D F G H J</span>
-            </span>
+          {/* FX Stompboxes */}
+          <div className="grid grid-cols-2 gap-3 md:col-span-4">
+            <button
+              type="button"
+              aria-pressed={echoOn}
+              onClick={() => setEchoOn((v) => !v)}
+              className={`si-label flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-[4px] border-2 p-3 transition-colors duration-[140ms] ${
+                echoOn
+                  ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                  : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+              }`}
+            >
+              <Waves className="h-5 w-5" />
+              <span>Echo {echoOn ? "On" : "Off"}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={chorusOn}
+              onClick={() => setChorusOn((v) => !v)}
+              className={`si-label flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-[4px] border-2 p-3 transition-colors duration-[140ms] ${
+                chorusOn
+                  ? "border-[#FEB400] bg-[#FEB400] text-[#100D09]"
+                  : "border-[var(--si-line-strong)] bg-[#100D09] text-white hover:border-[#FEB400] hover:text-[#FEB400]"
+              }`}
+            >
+              <Sparkles className="h-5 w-5" />
+              <span>Chorus {chorusOn ? "On" : "Off"}</span>
+            </button>
           </div>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-2.5">
-            {LEAD_NOTES.map((note) => {
-              const hit = activePad === `Lead ${note.name}`;
-              return (
-                <button
-                  key={note.name}
-                  type="button"
-                  onPointerDown={() => triggerLead(note.name, note.midi)}
-                  className={`flex min-h-[64px] touch-none select-none flex-col items-center justify-center rounded-[4px] border-2 py-2.5 transition-colors duration-[140ms] sm:min-h-[72px] sm:py-3 ${
-                    hit
-                      ? "border-[#FEB400] bg-[#FEB400] text-[#100D09] [box-shadow:var(--si-glow)]"
-                      : "border-[var(--si-line-strong)] bg-[#100D09] text-[#FEB400] hover:border-[#FEB400]"
-                  }`}
-                >
-                  <span className="si-h3 leading-none">{note.name}</span>
-                  <span
-                    className={`si-label mt-1.5 hidden text-[11px] sm:inline-block ${
-                      hit ? "text-[#100D09]" : "text-[#D9C08A]"
-                    }`}
-                  >
-                    {note.key}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Stage FX Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--si-line)] pt-6">
-          <button
-            type="button"
-            onClick={() => {
-              pauseSiteMusicIfPlaying();
-              ampRig.playShred();
-              flashPad("Shred");
-            }}
-            className="si-btn"
-          >
-            <Zap className="h-4 w-4 fill-current" />
-            <span>Shred</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              pauseSiteMusicIfPlaying();
-              ampRig.playWhammyDive();
-              flashPad("Whammy Dive");
-            }}
-            className="si-btn si-btn--line"
-          >
-            <Waves className="h-4 w-4" />
-            <span>Whammy Dive</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              ampRig.playCrowdCheer();
-              flashPad("Crowd Roar");
-            }}
-            className="si-btn si-btn--line"
-          >
-            <Volume2 className="h-4 w-4" />
-            <span>Crowd Roar</span>
-          </button>
         </div>
       </section>
     </div>

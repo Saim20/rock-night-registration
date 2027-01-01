@@ -6,24 +6,199 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
+  ChevronDown,
   Hash,
   LogOut,
   MapPin,
   Navigation,
+  Pencil,
   UserCheck,
+  Users,
   X,
 } from "lucide-react";
 import { getVenueDirectionsUrl, getVenueMapUrl } from "@/lib/utils";
 import { useStageExperience } from "@/components/StageExperienceProvider";
+
+function UnverifiedModalBody({
+  initialConfirmOpen,
+  reason,
+  onClose,
+}: {
+  initialConfirmOpen: boolean;
+  reason: string | null;
+  onClose: () => void;
+}) {
+  const { loginWithCredentials } = useStageExperience();
+  const [showConfirm, setShowConfirm] = useState(initialConfirmOpen);
+  const [rollInput, setRollInput] = useState("");
+  const [contactInput, setContactInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const res = await loginWithCredentials(rollInput, contactInput);
+      if (!res.ok) {
+        setErrorMsg(
+          res.error ??
+            "Roll number and phone/email did not match. Register on the Register page first."
+        );
+        return;
+      }
+      setRollInput("");
+      setContactInput("");
+      onClose();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {!showConfirm ? (
+        <>
+          <div className="space-y-2 pr-12">
+            <span className="si-label inline-flex items-center gap-1.5 text-[#FEB400]">
+              <Users className="h-3.5 w-3.5" />
+              <span>Guest List Required</span>
+            </span>
+            <h2 id="student-modal-heading" className="si-h2 text-white">
+              Count yourself <span className="si-key">in first</span>
+            </h2>
+            <p className="si-small">
+              {reason ||
+                "Join the Rock Night guest list to upvote songs, post live requests, and add your track to the memory playlist. Takes 15 seconds — no password needed."}
+            </p>
+          </div>
+
+          <Link
+            href="/roll-call"
+            onClick={onClose}
+            className="si-btn w-full [box-shadow:var(--si-glow)]"
+          >
+            <span>Count Me In</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+
+          <div className="border-t border-[var(--si-line)] pt-4">
+            <button
+              type="button"
+              onClick={() => setShowConfirm(true)}
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[4px] border border-[var(--si-line-strong)] bg-[#100D09] px-3.5 py-2.5 text-left text-[0.9375rem] font-semibold text-[#D9C08A] transition-colors duration-[140ms] hover:border-[#FEB400] hover:text-[#FEB400]"
+            >
+              <span>Already registered? Confirm roll &amp; contact</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#FEB400]" />
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="space-y-2 pr-12">
+            <span className="si-label inline-flex items-center gap-1.5 text-[#FEB400]">
+              <Hash className="h-3.5 w-3.5" />
+              <span>Confirm Check-In</span>
+            </span>
+            <h2 id="student-modal-heading" className="si-h2 text-white">
+              Confirm your <span className="si-key">roll &amp; contact</span>
+            </h2>
+            <p className="si-small">
+              Already registered on another device? Enter the same class roll
+              number and phone or email you registered with.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="si-field">
+              <label htmlFor="student-roll-input">Class roll number</label>
+              <input
+                id="student-roll-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={5}
+                enterKeyHint="next"
+                required
+                aria-invalid={Boolean(errorMsg)}
+                placeholder="e.g. 15 or 112"
+                value={rollInput}
+                onChange={(e) =>
+                  setRollInput(e.target.value.replace(/\D/g, ""))
+                }
+                className="si-input"
+              />
+              <span className="si-help">
+                Numbers only — skip letters like ZR- or RH-.
+              </span>
+            </div>
+
+            <div className="si-field">
+              <label htmlFor="student-contact-input">
+                Registered phone or email
+              </label>
+              <input
+                id="student-contact-input"
+                type="text"
+                required
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                aria-invalid={Boolean(errorMsg)}
+                placeholder="017XXXXXXXX or you@gmail.com"
+                value={contactInput}
+                onChange={(e) => setContactInput(e.target.value)}
+                className="si-input"
+              />
+              <span className="si-help">
+                Must match what you entered when you registered.
+              </span>
+            </div>
+
+            {errorMsg && (
+              <div role="alert" className="si-error-box flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Error: {errorMsg}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              aria-busy={loading}
+              className="si-btn w-full"
+            >
+              <span>{loading ? "Checking" : "Confirm Check-In"}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+
+          <div className="border-t border-[var(--si-line)] pt-4 text-[0.9375rem] text-[#D9C08A]">
+            Not on the guest list yet?{" "}
+            <Link
+              href="/roll-call"
+              onClick={onClose}
+              className="si-link inline-flex min-h-[44px] items-center font-semibold"
+            >
+              Count me in first
+            </Link>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function StudentLoginModal() {
   const {
     settings,
     loginModalOpen,
     loginModalReason,
+    loginModalMode,
     studentSession,
     closeLoginModal,
-    loginWithCredentials,
     logoutStudent,
   } = useStageExperience();
 
@@ -34,11 +209,6 @@ export function StudentLoginModal() {
     venueName,
     settings?.venue_map_url
   );
-
-  const [rollInput, setRollInput] = useState("");
-  const [contactInput, setContactInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loginModalOpen) return;
@@ -58,27 +228,6 @@ export function StudentLoginModal() {
   }, [loginModalOpen, closeLoginModal]);
 
   if (!loginModalOpen || typeof document === "undefined") return null;
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setErrorMsg(null);
-    setLoading(true);
-    try {
-      const res = await loginWithCredentials(rollInput, contactInput);
-      if (!res.ok) {
-        setErrorMsg(
-          res.error ??
-            "Roll number and phone/email did not match. Register on the Roll Call page first."
-        );
-        return;
-      }
-      setRollInput("");
-      setContactInput("");
-      closeLoginModal();
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return createPortal(
     <div
@@ -107,15 +256,24 @@ export function StudentLoginModal() {
             </div>
             <div className="space-y-1.5 pr-12">
               <p className="si-label text-[#FEB400]">Checked in</p>
-              <h2 id="student-modal-heading" className="si-h2 break-words text-white">
+              <h2
+                id="student-modal-heading"
+                className="si-h2 break-words text-white"
+              >
                 {studentSession.fullName}
               </h2>
               <p className="si-meta break-all">
                 {studentSession.batchNumber} &middot; Roll{" "}
-                {studentSession.rollNumber} &middot; {studentSession.contact}
+                {studentSession.rollNumber}
+                {studentSession.bringingPlusOne === true
+                  ? " · Bringing +1"
+                  : studentSession.bringingPlusOne === false
+                    ? " · No +1"
+                    : ""}{" "}
+                &middot; {studentSession.contact}
               </p>
               <p className="si-small pt-1 text-white/90">
-                Your song requests, playlist pick, and upvotes stay linked to
+                Your live requests, playlist pick, and upvotes stay linked to
                 your registration.
               </p>
             </div>
@@ -145,112 +303,32 @@ export function StudentLoginModal() {
                 </a>
               </div>
             </div>
-            <div className="flex flex-col gap-3 pt-1">
-              <button
-                type="button"
+            <div className="flex flex-col gap-2.5 pt-1">
+              <Link
+                href="/roll-call?update=1"
                 onClick={closeLoginModal}
                 className="si-btn w-full"
               >
-                Continue
-              </button>
+                <Pencil className="h-4 w-4" />
+                <span>Update My Details</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => logoutStudent()}
                 className="si-btn si-btn--line w-full"
               >
                 <LogOut className="h-4 w-4" />
-                <span>Switch Account</span>
+                <span>Not You? Change Person</span>
               </button>
             </div>
           </div>
         ) : (
-          <div className="space-y-5">
-            <div className="space-y-2 pr-12">
-              <span className="si-label inline-flex items-center gap-1.5 text-[#FEB400]">
-                <Hash className="h-3.5 w-3.5" />
-                <span>IBA Check-In</span>
-              </span>
-              <h2 id="student-modal-heading" className="si-h2 text-white">
-                Enter your <span className="si-key">roll &amp; contact</span>
-              </h2>
-              <p className="si-small">
-                {loginModalReason ||
-                  "Use the same roll number and phone or email you registered with so your song requests, playlist pick, and upvotes stay linked to you."}
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="si-field">
-                <label htmlFor="student-roll-input">Roll number</label>
-                <input
-                  id="student-roll-input"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={5}
-                  enterKeyHint="next"
-                  required
-                  aria-invalid={Boolean(errorMsg)}
-                  placeholder="e.g. 15 or 112"
-                  value={rollInput}
-                  onChange={(e) =>
-                    setRollInput(e.target.value.replace(/\D/g, ""))
-                  }
-                  className="si-input"
-                />
-              </div>
-
-              <div className="si-field">
-                <label htmlFor="student-contact-input">Phone or email</label>
-                <input
-                  id="student-contact-input"
-                  type="text"
-                  required
-                  autoComplete="tel"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                  aria-invalid={Boolean(errorMsg)}
-                  placeholder="017XXXXXXXX or you@gmail.com"
-                  value={contactInput}
-                  onChange={(e) => setContactInput(e.target.value)}
-                  className="si-input"
-                />
-                <span className="si-help">
-                  Both must match what you entered on the Roll Call page.
-                </span>
-              </div>
-
-              {errorMsg && (
-                <div role="alert" className="si-error-box flex items-start gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Error: {errorMsg}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                aria-busy={loading}
-                className="si-btn w-full"
-              >
-                <span>{loading ? "Checking" : "Sign In"}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
-
-            <div className="border-t border-[var(--si-line)] pt-4 text-[0.9375rem] text-[#D9C08A]">
-              Not on the guest list yet?{" "}
-              <Link
-                href="/roll-call"
-                onClick={closeLoginModal}
-                className="si-link inline-flex min-h-[44px] items-center font-semibold"
-              >
-                Count me in first
-              </Link>
-            </div>
-          </div>
+          <UnverifiedModalBody
+            key={`${loginModalMode}-${loginModalReason ?? ""}`}
+            initialConfirmOpen={loginModalMode === "confirm"}
+            reason={loginModalReason}
+            onClose={closeLoginModal}
+          />
         )}
       </div>
     </div>,

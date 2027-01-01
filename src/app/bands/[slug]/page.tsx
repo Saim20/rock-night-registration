@@ -6,9 +6,8 @@ import {
   ExternalLink,
   MapPin,
   Music2,
-  Radio,
 } from "lucide-react";
-import { getBandBySlug, getSiteBootstrapData } from "@/lib/data";
+import { getBandBySlug } from "@/lib/data";
 import type {
   BandMember,
   BandSocialLinks,
@@ -26,10 +25,7 @@ export default async function BandDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [band, bootstrap] = await Promise.all([
-    getBandBySlug(slug),
-    getSiteBootstrapData(),
-  ]);
+  const band = await getBandBySlug(slug);
 
   if (!band) notFound();
 
@@ -38,7 +34,6 @@ export default async function BandDetailPage({
     ? (band.members as unknown as BandMember[])
     : [];
   const socials = (band.social_links ?? {}) as BandSocialLinks;
-  const defaultSongId = bootstrap.settings?.default_song_id;
 
   const leadSong: SongWithBand | null = band.songs[0]
     ? {
@@ -106,6 +101,7 @@ export default async function BandDetailPage({
                   <SongPlayButton
                     size="lg"
                     label={`Play "${leadSong.title}"`}
+                    pauseLabel={`Pause "${leadSong.title}"`}
                     song={leadSong}
                   />
                 )}
@@ -193,8 +189,6 @@ export default async function BandDetailPage({
                     image_url: band.image_url,
                   },
                 };
-                const isDefault = defaultSongId === song.id;
-
                 return (
                   <div
                     key={song.id}
@@ -203,20 +197,12 @@ export default async function BandDetailPage({
                     <div className="flex min-w-0 flex-1 items-center gap-4">
                       <SongPlayButton song={songWithBand} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/songs/${song.slug}`}
-                            className="truncate text-[1.125rem] font-semibold text-white transition-colors duration-[140ms] hover:text-[#FEB400]"
-                          >
-                            {song.title}
-                          </Link>
-                          {isDefault && (
-                            <span className="si-label inline-flex items-center gap-1 rounded-[4px] bg-[#FEB400] px-2 py-0.5 text-[11px] text-[#100D09]">
-                              <Radio className="h-3 w-3" />
-                              <span>Default</span>
-                            </span>
-                          )}
-                        </div>
+                        <Link
+                          href={`/songs/${song.slug}`}
+                          className="block truncate text-[1.125rem] font-semibold text-white transition-colors duration-[140ms] hover:text-[#FEB400]"
+                        >
+                          {song.title}
+                        </Link>
                         <div className="si-meta">
                           {song.duration_label} &middot; {song.bpm} BPM &middot;{" "}
                           {song.musical_key}

@@ -62,7 +62,7 @@ export function JoinQuest({
   facebookGroupUrl,
   initialTotalGoing,
 }: Props) {
-  const { studentSession, openLoginModal } = useStageExperience();
+  const { studentSession } = useStageExperience();
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
   const locationUrl = getVenueMapUrl(venue, venueMapUrl);
   const directionsUrl = getVenueDirectionsUrl(venue, venueMapUrl);
@@ -273,13 +273,13 @@ export function JoinQuest({
                   <Users className="h-4 w-4 shrink-0 text-[#FEB400]" />
                   <span>
                     {initialTotalGoing === 0
-                      ? "Be the first from your IBA batch to check in"
-                      : `${initialTotalGoing} already going — add your batch on Roll Call`}
+                      ? "Be the first from your IBA batch to register"
+                      : `${initialTotalGoing} already going — add your batch`}
                   </span>
                 </span>
               </div>
 
-              {/* Quiet Secondary Links */}
+              {/* Quiet Secondary Link */}
               <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 pt-1 text-[0.9375rem]">
                 <Link
                   href="/bands"
@@ -287,18 +287,6 @@ export function JoinQuest({
                 >
                   See Lineup
                 </Link>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    openLoginModal(
-                      "Already registered? Enter your roll number and phone or email to sign back in."
-                    )
-                  }
-                  className="si-link inline-flex min-h-[44px] items-center font-semibold"
-                >
-                  Already registered? Sign in
-                </button>
               </div>
             </div>
           )}

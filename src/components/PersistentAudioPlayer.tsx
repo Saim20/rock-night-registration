@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Disc3,
   Pause,
@@ -13,6 +14,7 @@ import {
 import { useStageExperience } from "@/components/StageExperienceProvider";
 
 export function PersistentAudioPlayer() {
+  const pathname = usePathname();
   const {
     currentSong,
     isPlaying,
@@ -26,7 +28,8 @@ export function PersistentAudioPlayer() {
     toggleMute,
   } = useStageExperience();
 
-  if (!currentSong) return null;
+  // Hide site music player on /amp so it doesn't compete with the interactive guitar amp
+  if (!currentSong || pathname.startsWith("/amp")) return null;
 
   return (
     <aside
@@ -67,9 +70,13 @@ export function PersistentAudioPlayer() {
                 {currentSong.band.name}
               </Link>
               {awaitingGesture && !isPlaying && (
-                <span className="shrink-0 font-semibold text-[#FEB400]">
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  className="shrink-0 cursor-pointer font-semibold text-[#FEB400] underline decoration-[#FEB400]/60 underline-offset-2 transition-colors duration-[140ms] hover:text-[#FFC94D]"
+                >
                   &middot; Tap Play
-                </span>
+                </button>
               )}
             </div>
           </div>
